@@ -77,8 +77,20 @@ export async function loadEntry(id: string, signal: AbortSignal) {
   return { id, entry, isJob: !!job }
 }
 
+async function requestProxy(url: string, signal: AbortSignal, method: 'HEAD' | 'GET' = 'GET') {
+  try {
+    return await fetch(url, { method, signal })
+  } catch {
+    if (signal.reason?.name === 'TimeoutError') throw new Error('资源代理请求超时，请检查网络或稍后重试')
+    signal.throwIfAborted()
+    throw new Error(`无法连接资源代理 ${proxyBase || location.origin}，请检查网络、代理部署和跨域配置`)
+  }
+}
+
 async function loadVersion(signal: AbortSignal) {
-  const response = await fetch(`${proxyBase}/version`, { signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]) })
+  const response = await requestProxy(`${proxyBase}/version`, AbortSignal.any([signal, AbortSignal.timeout(8000)]))
+  if (response.status === 502 || response.status === 503)
+    throw new Error('暂时无法从游戏首页获取版本号，请手动填写资源版本号或稍后重试')
   if (!response.ok || !response.headers.get('content-type')?.includes('application/json'))
     throw new Error('版本接口请求失败，请检查代理地址或同源路由配置')
   const { version } = (await response.json()) as { version?: string }
@@ -88,23 +100,31 @@ async function loadVersion(signal: AbortSignal) {
 
 async function findAvailableGroup(imageIds: string[], version: string, signal: AbortSignal, variant?: string) {
   const deadline = AbortSignal.timeout(15000)
+  let failure: Error | undefined
   for (const group of groupImages(imageIds, variant)) {
     signal.throwIfAborted()
     const url = scriptUrl(group.scriptId, version)
     if (hasAssetScript(group.scriptId, url)) return group
     try {
       const probe = AbortSignal.any([signal, deadline, AbortSignal.timeout(5000)])
-      let response = await fetch(url, { method: 'HEAD', signal: probe })
+      let response = await requestProxy(url, probe, 'HEAD')
       if (response.status === 405 || response.status === 501) {
-        response = await fetch(url, { signal: probe })
+        response = await requestProxy(url, probe)
         await response.body?.cancel()
       }
+      if (response.headers.get('content-type')?.includes('text/html') && !response.headers.has('x-proxy-upstream'))
+        throw new Error(`资源代理返回了网页（HTTP ${response.status}），请检查代理地址和路由配置`)
       if (response.ok) return group
-    } catch {
+      if (response.status !== 404 && response.status !== 410)
+        failure = new Error(`资源代理请求失败（HTTP ${response.status}），请检查代理或上游服务`)
+    } catch (error) {
       signal.throwIfAborted()
-      if (deadline.aborted) throw new Error('资源探测超时，请检查网络或代理配置')
+      if (deadline.aborted || !(error instanceof Error)) throw error
+      failure = error
     }
   }
+  // 有候选请求失败时，不能把代理故障误报为当前版本缺少资源。
+  if (failure) throw failure
 }
 
 async function loadGroup(runtime: AnimationRuntime, group: AssetGroup, version: string, signal: AbortSignal) {
