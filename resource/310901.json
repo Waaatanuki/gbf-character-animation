@@ -1,0 +1,114 @@
+{
+  "source": {
+    "url": "https://github.com/MizaGBF/GBFAL/blob/main/json/data.json",
+    "gitBlob": "ad136f70be61e294eb739ebfd6bae0925d7baa9e"
+  },
+  "id": "310901",
+  "lookup": "/w Main_Character /x main character /k farer of the skies /y 2020-04-07 /1",
+  "job_key": {
+    "vss": "310901"
+  },
+  "job_wpn": {
+    "1040019100": "310901"
+  },
+  "fields": {
+    "JOB_ID": [
+      "310901"
+    ],
+    "JOB_ALT": [
+      "310901_01"
+    ],
+    "JOB_DETAIL": [
+      "310901_sw_0_01",
+      "310901_sw_1_01"
+    ],
+    "JOB_DETAIL_ALT": [
+      "310901_sw_0_01",
+      "310901_sw_1_01"
+    ],
+    "JOB_DETAIL_ALL": [
+      "310901_sw_0_01",
+      "310901_sw_1_01"
+    ],
+    "JOB_SD": [
+      "310901"
+    ],
+    "JOB_MH": [
+      "sw"
+    ],
+    "JOB_SPRITE": [
+      "vss_sw_0_01_a.png",
+      "vss_sw_0_01_b.png",
+      "vss_sw_1_01_a.png",
+      "vss_sw_1_01_b.png"
+    ],
+    "JOB_PHIT": [
+      "phit_1040019100.png"
+    ],
+    "JOB_SP": [
+      "sp_1040019100_0_s2.png",
+      "sp_1040019100_1_s2_a.png",
+      "sp_1040019100_1_s2_b.png"
+    ],
+    "JOB_AB_ALL": [
+      "ab_all_1040019100_01.png",
+      "ab_all_1040019100_02.png"
+    ],
+    "JOB_AB": [],
+    "JOB_UNLOCK": [],
+    "JOB_MYPAGE": []
+  },
+  "preview": {
+    "version": "1796353100",
+    "usedFields": [
+      "JOB_SPRITE",
+      "JOB_SP"
+    ],
+    "scripts": {
+      "male": [
+        "vss_sw_0_01",
+        "sp_1040019100_0_s2"
+      ],
+      "female": [
+        "vss_sw_1_01",
+        "sp_1040019100_1_s2"
+      ]
+    },
+    "bodyMotionKeys": [
+      "wait",
+      "setup",
+      "stbwait",
+      "attack",
+      "ability",
+      "summon",
+      "win",
+      "damage",
+      "dead",
+      "chara_out",
+      "chara_in",
+      "mortal_A",
+      "mortal_A_1",
+      "mortal_A_2",
+      "mortal_B",
+      "mortal_B_1",
+      "mortal_B_2",
+      "mortal_C",
+      "mortal_C_1",
+      "mortal_C_2",
+      "mortal_D",
+      "mortal_D_1",
+      "mortal_D_2",
+      "mortal_E",
+      "mortal_E_1",
+      "mortal_E_2",
+      "hide",
+      "double",
+      "triple",
+      "down",
+      "charge",
+      "vs_motion_1",
+      "vs_motion_2",
+      "vs_motion_3"
+    ]
+  }
+}

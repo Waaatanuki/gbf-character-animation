@@ -18,7 +18,7 @@ const viewport = useTemplateRef('viewport')
 const fullscreenSupported = document.fullscreenEnabled
 const fullscreen = shallowRef(false)
 // 角色与全画幅特效分别保留缩放比例，预览层的变换不写入 GIF。
-const characterZoom = shallowRef(200)
+const characterZoom = shallowRef(100)
 const sceneZoom = shallowRef(100)
 const zoom = computed({
   get: () => (props.characterMotion ? characterZoom.value : sceneZoom.value),
