@@ -92,12 +92,14 @@ function setupGlobals() {
   return runtime
 }
 
-const scriptCache = new Map<string, Promise<void>>()
+const scriptCache = new Map<string, { src: string; request: Promise<void> }>()
 const timeoutMs = 15000
 
 export function loadScript(src: string) {
-  const cached = scriptCache.get(src)
-  if (cached) return cached
+  // 同名脚本会覆盖全局构造函数，切回旧版本时也必须重新执行。
+  const key = src.split('?')[0]
+  const cached = scriptCache.get(key)
+  if (cached?.src === src) return cached.request
 
   const request = new Promise<void>((resolve, reject) => {
     const script = document.createElement('script')
@@ -117,10 +119,10 @@ export function loadScript(src: string) {
     script.onerror = () => fail('失败')
     document.head.appendChild(script)
   }).catch(error => {
-    scriptCache.delete(src)
+    if (scriptCache.get(key)?.request === request) scriptCache.delete(key)
     throw error
   })
-  scriptCache.set(src, request)
+  scriptCache.set(key, { src, request })
   return request
 }
 

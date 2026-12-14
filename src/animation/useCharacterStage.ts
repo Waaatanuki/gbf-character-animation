@@ -3,7 +3,10 @@ import { loadCharacter } from './assets'
 import { createPlayer, motions, type Action, type Player } from './player'
 import { loadRuntime } from './runtime'
 
-export function useCharacterStage(canvas: Readonly<Ref<HTMLCanvasElement | null>>, characterId: () => string) {
+export function useCharacterStage(
+  canvas: Readonly<Ref<HTMLCanvasElement | null>>,
+  request: Readonly<{ characterId: string; version?: string }>,
+) {
   const player = shallowRef<Player>()
   const errorMessage = shallowRef('')
   const special = shallowRef<Action>()
@@ -12,8 +15,8 @@ export function useCharacterStage(canvas: Readonly<Ref<HTMLCanvasElement | null>
   const status = computed(() => (errorMessage.value ? 'error' : player.value ? 'ready' : 'loading'))
 
   watch(
-    [canvas, characterId],
-    async ([element, id], _, onCleanup) => {
+    [canvas, () => request.characterId, () => request.version],
+    async ([element, id, version], _, onCleanup) => {
       if (!element) return
       const controller = new AbortController()
       const { signal } = controller
@@ -29,7 +32,7 @@ export function useCharacterStage(canvas: Readonly<Ref<HTMLCanvasElement | null>
       try {
         const runtime = await loadRuntime()
         signal.throwIfAborted()
-        const assets = await loadCharacter(runtime, id.trim(), signal)
+        const assets = await loadCharacter(runtime, id.trim(), signal, version)
         signal.throwIfAborted()
         player.value = createPlayer(element, runtime, assets.scriptId)
 

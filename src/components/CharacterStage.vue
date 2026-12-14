@@ -3,9 +3,9 @@ import { shallowRef, useTemplateRef } from 'vue'
 import { useCharacterStage } from '../animation/useCharacterStage'
 import GifExportPanel from './GifExportPanel.vue'
 
-const props = defineProps<{ characterId: string }>()
+const props = defineProps<{ characterId: string; version?: string }>()
 const canvas = useTemplateRef<HTMLCanvasElement>('canvas')
-const { player, actions, selected, select, status, errorMessage } = useCharacterStage(canvas, () => props.characterId)
+const { player, actions, selected, select, status, errorMessage } = useCharacterStage(canvas, props)
 const isExportingGif = shallowRef(false)
 const statusLabels = { ready: '就绪', loading: '加载中', error: '失败' }
 const statusColors = { ready: 'bg-[#30d158]', loading: 'animate-pulse bg-[#ffd60a]', error: 'bg-[#ff453a]' }

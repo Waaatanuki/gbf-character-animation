@@ -5,15 +5,15 @@ import ThemeModeToggle from './components/ThemeModeToggle.vue'
 
 const defaultCharacterId = '3710191000'
 const characterIdInput = shallowRef(defaultCharacterId)
-const activeCharacterId = shallowRef(defaultCharacterId)
+const versionInput = shallowRef('')
+const activeRequest = shallowRef({ characterId: defaultCharacterId, version: '' })
 const characterStageKey = shallowRef(0)
 
-function applyCharacterId() {
-  const nextCharacterId = characterIdInput.value.trim()
-  if (nextCharacterId) {
-    activeCharacterId.value = nextCharacterId
-    characterStageKey.value += 1
-  }
+function loadResources() {
+  const characterId = characterIdInput.value.trim()
+  if (!characterId) return
+  activeRequest.value = { characterId, version: versionInput.value.trim() }
+  characterStageKey.value += 1
 }
 </script>
 
@@ -46,30 +46,44 @@ function applyCharacterId() {
         <div class="mx-auto max-w-[980px]">
           <p class="m-0 apple-kicker text-muted">Overview</p>
           <h1 class="m-0 mt-4 apple-display-section text-ink">预览角色与敌人动作并导出 GIF。</h1>
-          <div class="mt-8 flex flex-col gap-4 apple-card-wide sm:flex-row sm:items-center sm:justify-between">
-            <p class="apple-body-compact text-ink">输入角色、皮肤或敌人 ID 后加载资源。</p>
-
-            <form
-              class="flex flex-col gap-3 sm:max-w-[420px] sm:w-full sm:flex-row sm:items-center"
-              @submit.prevent="applyCharacterId"
-            >
-              <label class="sr-only" for="character-id-input">资源 ID</label>
+          <form
+            class="mt-8 grid gap-4 apple-card-wide sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
+            @submit.prevent="loadResources"
+          >
+            <label class="grid min-w-0 gap-2" for="character-id-input">
+              <span class="apple-body-compact text-ink">角色、皮肤或敌人 ID</span>
               <input
                 id="character-id-input"
                 v-model="characterIdInput"
                 type="text"
                 inputmode="numeric"
+                required
                 placeholder="例如 3040638000 或 1200011"
-                class="apple-input"
+                class="min-w-0 apple-input"
               />
-              <button type="submit" class="apple-cta shrink-0">加载资源</button>
-            </form>
-          </div>
+            </label>
+            <label class="grid min-w-0 gap-2" for="version-input">
+              <span class="apple-body-compact text-ink"
+                >资源版本号<span class="apple-caption text-muted">（可选）</span></span
+              >
+              <input
+                id="version-input"
+                v-model="versionInput"
+                type="text"
+                inputmode="numeric"
+                pattern="\s*[0-9]+\s*"
+                title="版本号只能包含数字"
+                placeholder="留空自动获取"
+                class="min-w-0 apple-input"
+              />
+            </label>
+            <button type="submit" class="h-12 apple-cta">加载资源</button>
+          </form>
         </div>
       </section>
 
       <section id="studio" class="bg-page pb-12 sm:pb-16">
-        <CharacterStage :key="characterStageKey" :character-id="activeCharacterId" />
+        <CharacterStage :key="characterStageKey" v-bind="activeRequest" />
       </section>
     </main>
 

@@ -87,11 +87,17 @@ async function loadGroup(runtime: AnimationRuntime, group: AssetGroup, version: 
   })
 }
 
-export async function loadCharacter(runtime: AnimationRuntime, id: string, signal: AbortSignal) {
+export async function loadCharacter(
+  runtime: AnimationRuntime,
+  id: string,
+  signal: AbortSignal,
+  versionOverride?: string,
+) {
   if (!id) throw new Error('请输入角色、皮肤或敌人 ID')
-  const [entry, version] = await Promise.all([loadEntry(id, signal), loadVersion(signal)])
+  if (versionOverride && !/^\d+$/.test(versionOverride)) throw new Error('版本号只能包含数字')
+  const [entry, version] = await Promise.all([loadEntry(id, signal), versionOverride || loadVersion(signal)])
   const npc = await findAvailableGroup(entry.npc ?? [], version, signal)
-  if (!npc) throw new Error(`未找到 ID ${id} 的远程本体动作资源，请检查代理与版本号接口`)
+  if (!npc) throw new Error(`未找到 ID ${id} 在版本 ${version} 下的本体动作资源，请检查版本号和代理配置`)
 
   signal.throwIfAborted()
   runtime.Game.version = Number(version) || version
