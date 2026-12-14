@@ -1,6 +1,34 @@
 # GBF Character Animation
 
-基于 Vue 3 + Vite 的 GBF 角色、皮肤与敌人动作预览和 GIF 导出工具。
+基于 Vue 3、TypeScript 和 Vite+ 的 GBF 角色、皮肤与敌人动作预览和 GIF 导出工具。
+
+## 开发
+
+推荐 Node.js 22.18 以上的 22.x 或 24.11 以上的 24.x。项目使用 pnpm 12.11.2，Vite+ 随项目安装，无需全局安装 `vp`。
+
+```bash
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+仓库已经包含资源索引。只有更新索引时才需要执行 `pnpm fetch:resource`。
+
+| 命令           | 用途                                                                |
+| -------------- | ------------------------------------------------------------------- |
+| `pnpm dev`     | 启动 Vite+ 开发服务器和本地代理                                     |
+| `pnpm check`   | 运行 `vp check` 和 `vue-tsc --build`，检查格式、代码和 Vue 模板类型 |
+| `pnpm lint`    | 运行 Oxlint 和 TypeScript 检查                                      |
+| `pnpm fmt`     | 用 Oxfmt 格式化源码                                                 |
+| `pnpm build`   | 构建生产文件到 `dist/`                                              |
+| `pnpm preview` | 在本地预览生产构建，使用构建时配置的代理                            |
+
+## 代码结构
+
+- `src/components/` 负责舞台、导出面板和主题选择器。
+- `src/animation/` 管理资源解析、CreateJS 加载、播放和舞台销毁。
+- `src/gif/` 负责画质配置、帧采集、裁剪和编码。点击导出后才加载编码器。
+- `script/` 包含本地开发代理和索引更新脚本。它们与 Worker 复用 `worker/src/upstream.ts` 中的版本解析和请求重试逻辑。
+- `vite.config.ts` 集中配置开发服务器、Vue、UnoCSS、代码检查与格式化。Vite+、Vite 和 Vitest 的匹配版本在 `pnpm-workspace.yaml` 中维护。
 
 ## 运行时资源
 
@@ -43,17 +71,7 @@ VITE_GBF_PROXY_BASE=http://127.0.0.1:8787
 ## GitHub Pages
 
 - 仓库内置了 [deploy-pages.yml](.github/workflows/deploy-pages.yml)，每次 push 到 `main` 都会自动构建并发布到 GitHub Pages。
-- Workflow 会在 CI 中注入：
+- Workflow 先运行 `pnpm check`，再用以下环境变量构建站点。
   - `VITE_APP_BASE=/gbf-character-animation/`
   - `VITE_GBF_PROXY_BASE=https://gbf-character-animation-proxy.watanukipublic.workers.dev`
 - 第一次启用前，去 GitHub 仓库设置里把 Pages Source 切到 `GitHub Actions`。
-
-## 开发命令
-
-```bash
-pnpm install
-pnpm fetch:resource
-pnpm dev
-pnpm build
-pnpm exec vite preview
-```

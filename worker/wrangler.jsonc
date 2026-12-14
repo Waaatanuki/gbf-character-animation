@@ -5,10 +5,10 @@
   "compatibility_date": "2026-04-24",
   "workers_dev": true,
   "observability": {
-    "enabled": true
+    "enabled": true,
   },
   "vars": {
     "VERSION_TTL_SECONDS": "300",
-    "ASSET_TTL_SECONDS": "86400"
-  }
+    "ASSET_TTL_SECONDS": "86400",
+  },
 }

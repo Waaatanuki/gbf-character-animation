@@ -30,6 +30,14 @@ declare module 'gifenc' {
   }
 
   export function GIFEncoder(options?: GifEncoderOptions): GifEncoderInstance
-  export function quantize(data: Uint8Array | Uint8ClampedArray, maxColors: number, options?: QuantizeOptions): GifPalette
-  export function applyPalette(data: Uint8Array | Uint8ClampedArray, palette: GifPalette, format?: 'rgb565' | 'rgb444' | 'rgba4444'): Uint8Array
+  export function quantize(
+    data: Uint8Array | Uint8ClampedArray,
+    maxColors: number,
+    options?: QuantizeOptions,
+  ): GifPalette
+  export function applyPalette(
+    data: Uint8Array | Uint8ClampedArray,
+    palette: GifPalette,
+    format?: 'rgb565' | 'rgb444' | 'rgba4444',
+  ): Uint8Array
 }

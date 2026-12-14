@@ -24,6 +24,7 @@ worker/
   .dev.vars.example
   src/
     index.ts
+    upstream.ts
 ```
 
 ## 部署前准备
@@ -31,7 +32,7 @@ worker/
 1. 安装依赖
 
 ```bash
-pnpm --dir worker install
+pnpm --dir worker install --frozen-lockfile
 ```
 
 2. 登录 Cloudflare
@@ -99,10 +100,9 @@ const proxyBase = 'https://gbf-character-animation-proxy.your-subdomain.workers.
 
 async function fetchRemoteVersion() {
   const response = await fetch(`${proxyBase}/version`)
-  if (!response.ok)
-    throw new Error('版本号请求失败')
+  if (!response.ok) throw new Error('版本号请求失败')
 
-  const data = await response.json() as { version: string }
+  const data = (await response.json()) as { version: string }
   return data.version
 }
 
