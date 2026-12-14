@@ -62,16 +62,30 @@ pnpm dev
 
 编码在浏览器的 Web Worker 中完成。帧数据逐帧压缩暂存，按所有帧的可见区域统一裁剪，并使用抽样生成的全局调色板。压缩帧总量上限为 128 MiB，最多允许 16 帧等待压缩。超限时请降低画质重试。录制期间请保持页面可见，连续 8 秒没有收到动画帧会停止导出。
 
-## 按网址下载资源
+## 按 JSON 清单下载资源
 
-用 `pnpm download:resource` 下载单个有权保存的 HTTP 或 HTTPS 资源。下面的示例使用本地开发服务器提供的项目图标，需先启动 `pnpm dev`。
+`pnpm download:resource` 接受一个本地 JSON 文件的相对或绝对路径。请使用可信清单，下载有权保存的资源。脚本只读取顶层 `urls` 对象或数组内的 HTTP 和 HTTPS 网址，忽略 `source.url` 等元数据。
 
-```bash
-pnpm download:resource "http://localhost:5173/favicon.svg"
-pnpm download:resource "http://localhost:5173/favicon.svg" --dir resource/downloads/icons --name logo.svg
+例如，启动 `pnpm dev` 后，可用下面的 `resource/example.json` 下载本地项目图标和索引。
+
+```json
+{
+  "urls": {
+    "images": ["http://localhost:5173/favicon.svg"],
+    "data": { "index": "http://localhost:5173/data.json" }
+  }
+}
 ```
 
-默认保存到 Git 忽略的 `resource/downloads/`，文件名取自网址路径的最后一段，忽略查询参数。可用 `--dir` 更改目录，用 `--name` 指定文件名。同名文件不会被覆盖。下载超时（60 秒）、内容为空或请求失败时，脚本会清理临时文件并返回非零退出码。
+```bash
+pnpm download:resource resource/example.json --dry-run
+pnpm download:resource resource/example.json
+pnpm download:resource "/absolute/path/example.json" --dir resource/downloads/custom
+```
+
+- `--dry-run` 只列出资源数量和目标路径，不发起网络请求，也不写入文件。
+- 默认目录为 `resource/downloads/<清单文件名去掉扩展名>/`，可用 `--dir` 替换。目录内按主机和网址路径分层保存，查询参数以短哈希区分。
+- 脚本去重后最多同时下载 4 个文件，跳过已有文件。单个文件超时（60 秒）、内容为空或下载失败时，脚本会清理临时文件并继续处理其余资源。结束时汇总结果，有失败则返回非零退出码。再次执行同一命令可补下载缺失文件。
 
 ## 资源索引脚本
 
