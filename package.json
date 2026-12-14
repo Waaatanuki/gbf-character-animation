@@ -11,6 +11,7 @@
     "lint": "vp lint",
     "fmt": "vp fmt",
     "fetch:resource": "vpx script/fetchResource.ts",
+    "download:resource": "vpx script/downloadResource.ts",
     "up": "vp update --latest --interactive"
   },
   "dependencies": {

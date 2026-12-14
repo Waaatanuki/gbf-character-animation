@@ -62,6 +62,17 @@ pnpm dev
 
 编码在浏览器的 Web Worker 中完成。帧数据逐帧压缩暂存，按所有帧的可见区域统一裁剪，并使用抽样生成的全局调色板。压缩帧总量上限为 128 MiB，最多允许 16 帧等待压缩。超限时请降低画质重试。录制期间请保持页面可见，连续 8 秒没有收到动画帧会停止导出。
 
+## 按网址下载资源
+
+用 `pnpm download:resource` 下载单个有权保存的 HTTP 或 HTTPS 资源。下面的示例使用本地开发服务器提供的项目图标，需先启动 `pnpm dev`。
+
+```bash
+pnpm download:resource "http://localhost:5173/favicon.svg"
+pnpm download:resource "http://localhost:5173/favicon.svg" --dir resource/downloads/icons --name logo.svg
+```
+
+默认保存到 Git 忽略的 `resource/downloads/`，文件名取自网址路径的最后一段，忽略查询参数。可用 `--dir` 更改目录，用 `--name` 指定文件名。同名文件不会被覆盖。下载超时（60 秒）、内容为空或请求失败时，脚本会清理临时文件并返回非零退出码。
+
 ## 资源索引脚本
 
 - `script/fetchResource.ts` 会从 `https://raw.githubusercontent.com/MizaGBF/GBFAL/refs/heads/main/json/data.json` 拉取远端索引。
