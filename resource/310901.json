@@ -110,5 +110,137 @@
       "vs_motion_2",
       "vs_motion_3"
     ]
+  },
+  "urls": {
+    "JOB_SPRITE": {
+      "vss_sw_0_01": {
+        "script": "https://prd-game-a-granbluefantasy.akamaized.net/assets/1796353100/js/cjs/vss_sw_0_01.js",
+        "manifest": "https://prd-game-a-granbluefantasy.akamaized.net/assets/1796353100/js/model/manifest/vss_sw_0_01.js",
+        "images": {
+          "vss_sw_0_01_a.png": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/cjs/vss_sw_0_01_a.png",
+          "vss_sw_0_01_b.png": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/cjs/vss_sw_0_01_b.png"
+        }
+      },
+      "vss_sw_1_01": {
+        "script": "https://prd-game-a-granbluefantasy.akamaized.net/assets/1796353100/js/cjs/vss_sw_1_01.js",
+        "manifest": "https://prd-game-a-granbluefantasy.akamaized.net/assets/1796353100/js/model/manifest/vss_sw_1_01.js",
+        "images": {
+          "vss_sw_1_01_a.png": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/cjs/vss_sw_1_01_a.png",
+          "vss_sw_1_01_b.png": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/cjs/vss_sw_1_01_b.png"
+        }
+      }
+    },
+    "JOB_PHIT": {
+      "phit_1040019100": {
+        "script": "https://prd-game-a-granbluefantasy.akamaized.net/assets/1796353100/js/cjs/phit_1040019100.js",
+        "manifest": "https://prd-game-a-granbluefantasy.akamaized.net/assets/1796353100/js/model/manifest/phit_1040019100.js",
+        "images": {
+          "phit_1040019100.png": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/cjs/phit_1040019100.png"
+        }
+      }
+    },
+    "JOB_SP": {
+      "sp_1040019100_0_s2": {
+        "script": "https://prd-game-a-granbluefantasy.akamaized.net/assets/1796353100/js/cjs/sp_1040019100_0_s2.js",
+        "manifest": "https://prd-game-a-granbluefantasy.akamaized.net/assets/1796353100/js/model/manifest/sp_1040019100_0_s2.js",
+        "images": {
+          "sp_1040019100_0_s2.png": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/cjs/sp_1040019100_0_s2.png"
+        }
+      },
+      "sp_1040019100_1_s2": {
+        "script": "https://prd-game-a-granbluefantasy.akamaized.net/assets/1796353100/js/cjs/sp_1040019100_1_s2.js",
+        "manifest": "https://prd-game-a-granbluefantasy.akamaized.net/assets/1796353100/js/model/manifest/sp_1040019100_1_s2.js",
+        "images": {
+          "sp_1040019100_1_s2_a.png": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/cjs/sp_1040019100_1_s2_a.png",
+          "sp_1040019100_1_s2_b.png": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/cjs/sp_1040019100_1_s2_b.png"
+        }
+      }
+    },
+    "JOB_AB_ALL": {
+      "ab_all_1040019100_01": {
+        "script": "https://prd-game-a-granbluefantasy.akamaized.net/assets/1796353100/js/cjs/ab_all_1040019100_01.js",
+        "manifest": "https://prd-game-a-granbluefantasy.akamaized.net/assets/1796353100/js/model/manifest/ab_all_1040019100_01.js",
+        "images": {
+          "ab_all_1040019100_01.png": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/cjs/ab_all_1040019100_01.png"
+        }
+      },
+      "ab_all_1040019100_02": {
+        "script": "https://prd-game-a-granbluefantasy.akamaized.net/assets/1796353100/js/cjs/ab_all_1040019100_02.js",
+        "manifest": "https://prd-game-a-granbluefantasy.akamaized.net/assets/1796353100/js/model/manifest/ab_all_1040019100_02.js",
+        "images": {
+          "ab_all_1040019100_02.png": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/cjs/ab_all_1040019100_02.png"
+        }
+      }
+    },
+    "JOB_DETAIL_ALT": {
+      "310901_sw_0_01": {
+        "my": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/my/310901_sw_0_01.png",
+        "profile": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/profile/310901_sw_0_01.png",
+        "job_change": "https://prd-game-a-granbluefantasy.akamaized.net/assets_en/img/sp/assets/leader/job_change/310901_sw_0_01.png",
+        "pm": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/pm/310901_sw_0_01.png",
+        "raid_normal": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/raid_normal/310901_sw_0_01.jpg",
+        "btn": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/btn/310901_sw_0_01.png",
+        "result_ml": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/result_ml/310901_sw_0_01.jpg",
+        "p": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/p/310901_sw_0_01.png",
+        "jobon_z": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/jobon_z/310901_sw_0_01.png",
+        "coop": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/coop/310901_sw_0_01.png",
+        "s": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/s/310901_sw_0_01.jpg",
+        "talk": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/talk/310901_sw_0_01.png",
+        "quest": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/quest/310901_sw_0_01.jpg",
+        "t": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/t/310901_sw_0_01.png",
+        "raid_log": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/raid_log/310901_sw_0_01.png"
+      },
+      "310901_sw_1_01": {
+        "my": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/my/310901_sw_1_01.png",
+        "profile": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/profile/310901_sw_1_01.png",
+        "job_change": "https://prd-game-a-granbluefantasy.akamaized.net/assets_en/img/sp/assets/leader/job_change/310901_sw_1_01.png",
+        "pm": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/pm/310901_sw_1_01.png",
+        "raid_normal": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/raid_normal/310901_sw_1_01.jpg",
+        "btn": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/btn/310901_sw_1_01.png",
+        "result_ml": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/result_ml/310901_sw_1_01.jpg",
+        "p": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/p/310901_sw_1_01.png",
+        "jobon_z": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/jobon_z/310901_sw_1_01.png",
+        "coop": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/coop/310901_sw_1_01.png",
+        "s": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/s/310901_sw_1_01.jpg",
+        "talk": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/talk/310901_sw_1_01.png",
+        "quest": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/quest/310901_sw_1_01.jpg",
+        "t": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/t/310901_sw_1_01.png",
+        "raid_log": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/raid_log/310901_sw_1_01.png"
+      }
+    },
+    "skyCompass": {
+      "male": "https://media.skycompass.io/assets/customizes/jobs/1138x1138/310901_0.png",
+      "female": "https://media.skycompass.io/assets/customizes/jobs/1138x1138/310901_1.png"
+    },
+    "JOB_ALT": {
+      "310901_01": {
+        "m": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/m/310901_01.jpg",
+        "skin": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/skin/310901_01.png"
+      }
+    },
+    "JOB_DETAIL_ALL": {
+      "310901_sw_0_01": {
+        "sd": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/sd/310901_sw_0_01.png"
+      },
+      "310901_sw_1_01": {
+        "sd": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/sd/310901_sw_1_01.png"
+      }
+    },
+    "skillPreviews": {
+      "male": {
+        "attack": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/sd_ability/310901_0_attack.png",
+        "ability": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/sd_ability/310901_0_ability.png",
+        "vs_motion_1": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/sd_ability/310901_0_vs_motion_1.png",
+        "vs_motion_2": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/sd_ability/310901_0_vs_motion_2.png",
+        "vs_motion_3": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/sd_ability/310901_0_vs_motion_3.png"
+      },
+      "female": {
+        "attack": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/sd_ability/310901_1_attack.png",
+        "ability": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/sd_ability/310901_1_ability.png",
+        "vs_motion_1": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/sd_ability/310901_1_vs_motion_1.png",
+        "vs_motion_2": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/sd_ability/310901_1_vs_motion_2.png",
+        "vs_motion_3": "https://prd-game-a-granbluefantasy.akamaized.net/assets/img/sp/assets/leader/sd_ability/310901_1_vs_motion_3.png"
+      }
+    }
   }
 }
