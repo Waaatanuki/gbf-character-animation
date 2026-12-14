@@ -53,75 +53,110 @@ async function exportSelectedGif() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
-    <p class="m-0 mt-2 apple-body-compact text-ink">导出选项</p>
-
-    <div>
-      <div
-        class="mt-2 flex items-center justify-between gap-3 text-[12px] text-muted leading-[1.33] tracking-[-0.12px]"
-      >
-        <span class="text-ink font-600">{{ selectedGifQuality.label }}</span>
-        <span
-          >{{ selectedGifQuality.width }}×{{ selectedGifQuality.height }} · {{ selectedGifQuality.maxColors }} 色</span
-        >
-      </div>
-      <input
-        v-model.number="selectedGifQualityIndex"
-        type="range"
-        aria-label="GIF 导出画质"
-        min="0"
-        :max="gifExportQualityOptions.length - 1"
-        step="1"
-        class="mt-3 h-2 w-full cursor-pointer appearance-none rounded-full bg-surfacesoft accent-accent disabled:cursor-not-allowed disabled:opacity-50"
-        :disabled="isExportingGif"
-      />
-      <div class="mt-2 flex justify-between gap-2 text-[11px] text-muted leading-[1.33] tracking-[-0.12px]">
-        <button
-          v-for="(quality, index) in gifExportQualityOptions"
-          :key="quality.key"
-          type="button"
-          class="rounded-[10px] py-1 text-center"
-          :class="selectedGifQuality.key === quality.key ? 'text-accent font-600' : ''"
+  <section aria-labelledby="export-title">
+    <h2 id="export-title" class="panel-title">导出 GIF</h2>
+    <div class="mb-2 flex items-center justify-between text-sm">
+      <span>画质</span>
+      <span class="text-[13px] text-muted tabular-nums">
+        {{ selectedGifQuality.width }} × {{ selectedGifQuality.height }} · {{ selectedGifQuality.maxColors }} 色
+      </span>
+    </div>
+    <div class="quality" role="radiogroup" aria-label="GIF 导出画质">
+      <label v-for="(quality, index) in gifExportQualityOptions" :key="quality.key">
+        <input
+          v-model="selectedGifQualityIndex"
+          type="radio"
+          class="sr-only"
+          name="gif-quality"
+          :value="index"
           :disabled="isExportingGif"
-          @click="selectedGifQualityIndex = index"
-        >
-          {{ quality.label }}
-        </button>
-      </div>
+        />
+        <span class="fc">{{ quality.label }}</span>
+      </label>
     </div>
 
-    <label
-      class="flex items-center justify-between gap-4 rounded-[16px] bg-surfacesoft px-4 py-3 text-[13px] text-ink leading-[1.4] tracking-[-0.18px]"
-    >
-      <span class="font-600">镜像导出</span>
-      <input
-        v-model="selectedGifMirror"
-        type="checkbox"
-        class="h-4 w-4 cursor-pointer accent-accent disabled:cursor-not-allowed disabled:opacity-50"
-        :disabled="isExportingGif"
-      />
+    <label class="my-4 h-10 flex cursor-pointer items-center justify-between text-sm">
+      <span class="flex items-center gap-2">
+        <span class="i-lucide-flip-horizontal-2 text-base" aria-hidden="true" />
+        镜像导出
+      </span>
+      <input v-model="selectedGifMirror" type="checkbox" role="switch" class="mirror" :disabled="isExportingGif" />
     </label>
 
-    <div v-if="recording" class="flex items-center justify-between gap-3">
-      <span class="apple-caption text-ink">{{ progress }}</span>
-      <button type="button" class="apple-filter-button shrink-0" @click="recording.abort()">取消导出</button>
+    <div v-if="recording" class="flex items-center justify-between gap-3 text-sm">
+      <span role="status">{{ progress }}</span>
+      <button type="button" class="h-[46px] shrink-0 rounded-full bg-surfacesoft px-4" @click="recording.abort()">
+        取消导出
+      </button>
     </div>
-    <button
-      v-else
-      type="button"
-      class="apple-cta w-full shrink-0 sm:w-auto"
-      :disabled="!player"
-      @click="exportSelectedGif"
-    >
+    <button v-else type="button" class="apple-cta w-full" :disabled="!player" @click="exportSelectedGif">
+      <span class="i-lucide-download" aria-hidden="true" />
       导出 {{ action.label }} GIF
     </button>
-  </div>
-
-  <p
-    v-if="exportErrorMessage"
-    role="alert"
-    class="m-0 mt-4 text-[12px] text-[#d70015] leading-[1.33] tracking-[-0.12px]"
-  >
-    {{ exportErrorMessage }}
-  </p>
+    <p v-if="exportErrorMessage" role="alert" class="mt-4 text-sm text-[var(--error)]">
+      {{ exportErrorMessage }}
+    </p>
+  </section>
 </template>
+
+<style scoped>
+.quality {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  border-radius: 10px;
+  padding: 4px;
+  background: var(--surface-soft);
+  font-size: 14px;
+}
+
+.quality span {
+  height: 36px;
+  border-radius: 7px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.quality input:checked + span {
+  color: var(--ink);
+  font-weight: 600;
+  background: var(--surface);
+  box-shadow: 0 1px 5px #0002;
+}
+
+.quality input:focus-visible + span {
+  outline: 2px solid var(--focus);
+}
+
+.quality input:disabled + span {
+  cursor: not-allowed;
+}
+
+.mirror {
+  appearance: none;
+  width: 44px;
+  height: 26px;
+  border-radius: 20px;
+  background: var(--line-strong);
+  padding: 3px;
+  cursor: pointer;
+}
+
+.mirror::before {
+  content: '';
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 3px #0003;
+  transition: transform 160ms;
+}
+
+.mirror:checked {
+  background: var(--accent);
+}
+
+.mirror:checked::before {
+  transform: translateX(18px);
+}
+</style>

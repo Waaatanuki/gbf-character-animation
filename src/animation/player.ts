@@ -132,7 +132,7 @@ export function createPlayer(
     stage.canvas = null
   }
 
-  return { canvas, play, onFrame, dispose }
+  return { canvas, scriptId, play, onFrame, dispose }
 }
 
 export type Player = ReturnType<typeof createPlayer>

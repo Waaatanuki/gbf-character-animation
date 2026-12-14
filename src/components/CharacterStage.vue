@@ -2,81 +2,133 @@
 import { shallowRef, useTemplateRef } from 'vue'
 import { useCharacterStage } from '../animation/useCharacterStage'
 import GifExportPanel from './GifExportPanel.vue'
+import StagePreview from './StagePreview.vue'
 
 const props = defineProps<{ characterId: string; version?: string }>()
+const emit = defineEmits<{ retry: [] }>()
 const canvas = useTemplateRef<HTMLCanvasElement>('canvas')
 const { player, actions, selected, select, status, errorMessage } = useCharacterStage(canvas, props)
 const isExportingGif = shallowRef(false)
-const statusLabels = { ready: '就绪', loading: '加载中', error: '失败' }
-const statusColors = { ready: 'bg-[#30d158]', loading: 'animate-pulse bg-[#ffd60a]', error: 'bg-[#ff453a]' }
+const motionIcons = {
+  wait: 'i-lucide-person-standing',
+  stbwait: 'i-lucide-wind',
+  combo: 'i-lucide-swords',
+  ability: 'i-lucide-wand-sparkles',
+  down: 'i-lucide-bed',
+  win: 'i-lucide-trophy',
+}
 </script>
 
 <template>
-  <div class="mx-auto max-w-[980px] w-full px-5 sm:px-8">
-    <section class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
-      <div class="apple-stage-shell">
-        <div class="relative mx-auto aspect-square max-w-[600px] w-full">
-          <canvas
-            ref="canvas"
-            aria-label="动作预览"
-            class="relative z-[1] block h-full w-full drop-shadow-[0_18px_48px_rgba(0,0,0,0.48)]"
-          />
-          <div
-            v-if="status !== 'ready'"
-            class="absolute inset-0 z-[2] flex flex-col items-center justify-center gap-3 rounded-[20px] bg-[rgba(0,0,0,0.72)] px-5 text-center text-[14px] text-white leading-[1.43] tracking-[-0.224px]"
+  <div class="studio">
+    <StagePreview
+      :status="status"
+      :error-message="errorMessage"
+      :action="selected.label"
+      :character-motion="!!player?.scriptId.startsWith('npc_') && selected.type === 'motion'"
+      @retry="emit('retry')"
+    >
+      <canvas ref="canvas" aria-label="动作预览" class="block h-full w-full" />
+    </StagePreview>
+
+    <div class="controls">
+      <section aria-labelledby="action-title">
+        <h2 id="action-title" class="panel-title">选择动作</h2>
+        <div class="motions grid grid-cols-3 gap-2.5">
+          <button
+            v-for="item in actions"
+            :key="item.key"
+            type="button"
+            class="motion"
+            :class="{ effect: item.type === 'effect' }"
+            :aria-pressed="!!player && selected.key === item.key"
+            :disabled="!player || isExportingGif"
+            @click="select(item)"
           >
-            <template v-if="status === 'loading'">
-              <span class="h-8 w-8 animate-spin border-2 border-white/20 border-t-white rounded-full border-solid" />
-              <span>资源加载中…</span>
-            </template>
-            <template v-else>
-              <span class="h-9 w-9 fc rounded-full bg-white/10 text-[17px] text-white font-600">!</span>
-              <span class="max-w-[240px] text-white/72">{{ errorMessage }}</span>
-            </template>
-          </div>
+            <span
+              class="h-5 w-5"
+              :class="item.type === 'effect' ? 'i-lucide-sparkles' : motionIcons[item.key]"
+              aria-hidden="true"
+            />
+            {{ item.label }}
+          </button>
         </div>
-      </div>
+      </section>
 
-      <div class="apple-panel">
-        <div class="flex flex-col gap-4">
-          <div>
-            <div class="flex items-center justify-between">
-              <p class="m-0 mt-2 apple-body-compact text-ink">动作预览</p>
-              <span class="apple-dark-chip-status" role="status">
-                <i class="h-2 w-2 rounded-full" :class="statusColors[status]" />
-                {{ statusLabels[status] }}
-              </span>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <button
-              v-for="item in actions"
-              :key="item.key"
-              type="button"
-              class="apple-filter-button"
-              :aria-pressed="!!player && selected.key === item.key"
-              :class="[
-                player && selected.key === item.key ? '!bg-accent !text-white hover:!bg-[#0077ed]' : '',
-                item.type === 'effect' ? 'col-span-2 sm:col-span-3' : '',
-              ]"
-              :disabled="!player || isExportingGif"
-              @click="select(item)"
-            >
-              {{ item.label }}
-            </button>
-          </div>
-        </div>
-
-        <div class="my-6 h-px bg-line/70" />
-
-        <GifExportPanel
-          :character-id="characterId"
-          :player="player"
-          :action="selected"
-          @busy="isExportingGif = $event"
-        />
-      </div>
-    </section>
+      <GifExportPanel :character-id="characterId" :player="player" :action="selected" @busy="isExportingGif = $event" />
+    </div>
   </div>
 </template>
+
+<style scoped>
+.studio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 372px;
+  gap: 24px;
+}
+
+.controls {
+  background: var(--surface);
+  padding: 24px;
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+
+.controls > section:first-child {
+  padding-bottom: 24px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* 为异步加载的奥义预留一行，避免画布和导出按钮跳动。 */
+.motions {
+  min-height: 200px;
+  grid-template-rows: 1fr 1fr;
+}
+
+.motion {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 68px;
+  background: var(--surface-soft);
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.motion.effect {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  min-height: 44px;
+}
+
+.motion[aria-pressed='false']:hover:enabled {
+  background: var(--line);
+}
+
+.motion[aria-pressed='true'] {
+  color: var(--accent-strong);
+  background: var(--selection);
+  box-shadow: inset 0 0 0 1.5px var(--focus);
+}
+
+@media (max-width: 960px) {
+  .studio {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 16px;
+  }
+
+  .controls {
+    padding: 18px;
+  }
+}
+
+@media (max-width: 800px) {
+  .studio {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+</style>
