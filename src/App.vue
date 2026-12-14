@@ -4,9 +4,10 @@ import CharacterStage from './components/CharacterStage.vue'
 import ThemeModeToggle from './components/ThemeModeToggle.vue'
 
 const defaultCharacterId = '3710191000'
+const defaultVersion = '1796353100'
 const characterIdInput = shallowRef(defaultCharacterId)
-const versionInput = shallowRef('')
-const activeRequest = shallowRef({ characterId: defaultCharacterId, version: '' })
+const versionInput = shallowRef(defaultVersion)
+const activeRequest = shallowRef({ characterId: defaultCharacterId, version: defaultVersion })
 const characterStageKey = shallowRef(0)
 
 function loadResources() {
