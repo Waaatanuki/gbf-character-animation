@@ -3,7 +3,7 @@ import { shallowRef } from 'vue'
 import CharacterStage from './components/CharacterStage.vue'
 import ThemeModeToggle from './components/ThemeModeToggle.vue'
 
-const defaults = { characterId: '3710191000', version: '1796353100' }
+const defaults = { characterId: '310901', version: '1796353100' }
 const characterIdInput = shallowRef(defaults.characterId)
 const versionInput = shallowRef(defaults.version)
 const activeRequest = shallowRef(defaults)
