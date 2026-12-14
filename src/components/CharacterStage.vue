@@ -12,14 +12,16 @@ const isExportingGif = shallowRef(false)
 const motionIcons = {
   wait: 'i-lucide-person-standing',
   stbwait: 'i-lucide-wind',
-  combo: 'i-lucide-swords',
+  attack: 'i-lucide-swords',
+  dead: 'i-lucide-skull',
+  change: 'i-lucide-refresh-cw',
+  special: 'i-lucide-sparkles',
   ability: 'i-lucide-wand-sparkles',
   down: 'i-lucide-bed',
   win: 'i-lucide-trophy',
   setup: 'i-lucide-log-in',
   summon: 'i-lucide-orbit',
   damage: 'i-lucide-shield',
-  mortal_A: 'i-lucide-sparkles',
 }
 </script>
 
@@ -28,8 +30,8 @@ const motionIcons = {
     <StagePreview
       :status="status"
       :error-message="errorMessage"
-      :action="selected.label"
-      :character-motion="(isJob || !!player?.scriptId.startsWith('npc_')) && selected.type === 'motion'"
+      :action="selected?.label ?? ''"
+      :character-motion="player?.kind !== 'enemies' && selected?.type === 'motion'"
       @retry="retry"
     >
       <canvas ref="canvas" aria-label="动作预览" class="block h-full w-full" />
@@ -53,20 +55,20 @@ const motionIcons = {
             </label>
           </div>
         </div>
-        <div class="motions grid grid-cols-3 gap-2.5" :class="{ job: isJob }">
+        <div class="motions grid grid-cols-3 gap-2.5" :class="{ compact: actions.length > 7 }">
           <button
             v-for="item in actions"
             :key="item.key"
             type="button"
             class="motion"
-            :class="{ effect: item.type === 'effect' || item.key === 'mortal_A' }"
-            :aria-pressed="!!player && selected.key === item.key"
+            :class="{ effect: player?.kind !== 'enemies' && (item.type === 'effect' || item.key === 'mortal_A') }"
+            :aria-pressed="selected?.key === item.key"
             :disabled="!player || isExportingGif"
             @click="select(item)"
           >
             <span
               class="h-5 w-5"
-              :class="item.type === 'effect' ? 'i-lucide-sparkles' : motionIcons[item.key]"
+              :class="item.type === 'effect' ? 'i-lucide-sparkles' : motionIcons[item.icon]"
               aria-hidden="true"
             />
             {{ item.label }}
@@ -76,6 +78,7 @@ const motionIcons = {
 
       <p v-if="!version && resolvedVersion" class="mt-3 text-xs text-muted">当前资源版本 {{ resolvedVersion }}</p>
       <GifExportPanel
+        v-if="selected"
         :character-id="isJob ? characterId + (gender === 0 ? '_male' : '_female') : characterId"
         :player="player"
         :action="selected"
@@ -135,10 +138,10 @@ const motionIcons = {
   opacity: 0.55;
 }
 
-/* 为异步加载的奥义预留一行，避免画布和导出按钮跳动。 */
+/* 按动作数量收紧布局，为异步加载的特效预留位置。 */
 .motions {
   min-height: 200px;
-  grid-template-rows: 1fr 1fr;
+  align-content: start;
 }
 
 .motion {
@@ -154,17 +157,18 @@ const motionIcons = {
   font-weight: 500;
 }
 
-.motions.job {
+.motions.compact {
   min-height: 206px;
-  grid-template-rows: repeat(3, 1fr);
 }
 
-.job .motion {
+.compact .motion {
   flex-direction: row;
   min-height: 44px;
+  gap: 4px;
+  font-size: 13px;
 }
 
-.job .motion span {
+.compact .motion span {
   width: 17px;
   height: 17px;
 }
@@ -189,6 +193,10 @@ const motionIcons = {
   .studio {
     grid-template-columns: minmax(0, 1fr) 320px;
     gap: 16px;
+  }
+
+  .compact .motion {
+    font-size: 12px;
   }
 
   .controls {

@@ -1,6 +1,6 @@
 import { computed, shallowRef, watch, type Ref } from 'vue'
 import { loadCharacter, loadEntry, type JobGender } from './assets'
-import { createPlayer, motions, type Action, type Player } from './player'
+import { createPlayer, type Action, type Player } from './player'
 import { loadRuntime } from './runtime'
 
 export function useCharacterStage(
@@ -13,12 +13,9 @@ export function useCharacterStage(
   const player = shallowRef<Player>()
   const resolvedVersion = shallowRef('')
   const errorMessage = shallowRef('')
-  const special = shallowRef<Action>()
-  const selected = shallowRef<Action>(motions[0])
-  const actions = computed(() => {
-    const available = player.value?.availableMotions ?? motions
-    return special.value ? [...available, special.value] : available
-  })
+  const effects = shallowRef<Action[]>([])
+  const selected = shallowRef<Action>()
+  const actions = computed(() => [...(player.value?.availableMotions ?? []), ...effects.value])
   const status = computed(() => (errorMessage.value ? 'error' : player.value ? 'ready' : 'loading'))
 
   watch(
@@ -35,21 +32,26 @@ export function useCharacterStage(
 
       errorMessage.value = ''
       resolvedVersion.value = ''
-      selected.value = motions[0]
-      special.value = undefined
+      selected.value = undefined
+      effects.value = []
       try {
         const [runtime, resource] = await Promise.all([loadRuntime(), loadEntry(id.trim(), signal, currentGender)])
         signal.throwIfAborted()
-        isJob.value = resource.isJob
+        isJob.value = resource.kind === 'job'
         const assets = await loadCharacter(runtime, resource, signal, version)
         signal.throwIfAborted()
         const currentPlayer = createPlayer(element, runtime, assets)
         resolvedVersion.value = assets.version
+        selected.value = currentPlayer.availableMotions[0]
         player.value = currentPlayer
 
         // 本体先进入就绪状态，特效缺失或请求失败时仍可预览和导出基础动作。
-        const effect = await assets.loadSpecial().catch(() => undefined)
-        if (!signal.aborted) special.value = effect ?? currentPlayer.fallbackSpecial
+        for await (const effect of assets.loadEffects()) {
+          if (signal.aborted) return
+          effects.value = [...effects.value, effect]
+        }
+        if (!signal.aborted && !effects.value.length && currentPlayer.fallbackSpecial)
+          effects.value = [currentPlayer.fallbackSpecial]
       } catch (error) {
         if (signal.aborted) return
         errorMessage.value = error instanceof Error ? error.message : String(error)

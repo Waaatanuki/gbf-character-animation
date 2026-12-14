@@ -8,7 +8,7 @@ export interface MovieClip {
   framerate?: number
   currentFrame: number
   totalFrames?: number
-  timeline?: { duration: number }
+  timeline?: { duration: number; getLabels?: () => { label: string }[] }
   gotoAndPlay?: (frame: string | number) => void
   [name: string]: unknown
 }

@@ -1,4 +1,5 @@
 import type { AssetGroups, Manifest } from '../../types/manifest'
+import type { ResourceKind } from './motions'
 import { hasAssetScript, loadAssetScript, loadImage, type AnimationRuntime } from './runtime'
 
 export type JobGender = 0 | 1
@@ -33,12 +34,14 @@ export async function loadEntry(id: string, signal: AbortSignal, gender: JobGend
   })
   const data = await manifest
   signal.throwIfAborted()
-  const job = data.job[id]
-  const entry = job
-    ? job[gender === 0 ? 'male' : 'female']
-    : (data.enemies[id] ?? data.skins[id] ?? data.characters[id])
-  if (!entry) throw new Error(`未找到 ID ${id} 的资源索引`)
-  return { id, entry, isJob: !!job, shared: job?.shared }
+  const categories: ResourceKind[] = ['job', 'enemies', 'skins', 'characters']
+  const kind = categories.find(category => data[category][id])
+  if (!kind) throw new Error(`未找到 ID ${id} 的资源索引`)
+  if (kind === 'job') {
+    const job = data.job[id]
+    return { id, kind, entry: job[gender === 0 ? 'male' : 'female'], shared: job.shared }
+  }
+  return { id, kind, entry: data[kind][id] }
 }
 
 async function loadVersion(signal: AbortSignal) {
@@ -109,7 +112,7 @@ export async function loadCharacter(
   signal: AbortSignal,
   versionOverride?: string,
 ) {
-  const { id, entry, isJob, shared } = resource
+  const { id, entry, kind, shared } = resource
   if (versionOverride && !/^\d+$/.test(versionOverride)) throw new Error('版本号只能包含数字')
   const version = versionOverride || (await loadVersion(signal))
   signal.throwIfAborted()
@@ -153,16 +156,25 @@ export async function loadCharacter(
   const body = await loadGroup(entry.npc, undefined, shared)
   if (!body) throw new Error(`未找到 ID ${id} 在版本 ${version} 下的本体动作资源，请检查版本号和代理配置`)
   const variant = variantOf(body.scriptId)
-  async function loadSpecial() {
-    const special = await loadGroup(entry.special, variant)
-    if (!special) return
-    return {
-      type: 'effect' as const,
-      ctor: special.ctor,
-      key: special.scriptId,
-      label: '奥义动画',
-      hideCharacter: !/^(?:nsp|sp)_\d+_\d+$/i.test(special.scriptId),
+
+  // 角色的多个脚本是奥义变体，敌人的每个 esp 脚本则是独立的特殊技特效。
+  async function* loadEffects() {
+    const enemy = kind === 'enemies'
+    const groups = enemy ? Object.entries(entry.special).map(([key, images]) => ({ [key]: images })) : [entry.special]
+    const pending = groups.map(group => loadGroup(group, variant).catch(() => undefined))
+    for (const request of pending) {
+      const special = await request
+      if (signal.aborted) return
+      if (!special) continue
+      const key = special.scriptId
+      yield {
+        type: 'effect' as const,
+        ctor: special.ctor,
+        key,
+        label: enemy ? `特效 ${key.split('_').at(-1)}` : '奥义动画',
+        hideCharacter: !enemy && !/^(?:nsp|sp)_\d+_\d+$/i.test(key),
+      }
     }
   }
-  return { ...body, version, loadSpecial, isJob }
+  return { ...body, version, loadEffects, kind }
 }
