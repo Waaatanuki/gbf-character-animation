@@ -1,4 +1,4 @@
-import { loadImage, loadScript, type AnimationRuntime } from './runtime'
+import { hasAssetScript, loadAssetScript, loadImage, type AnimationRuntime } from './runtime'
 
 interface AssetGroup {
   scriptId: string
@@ -11,6 +11,7 @@ interface ManifestEntry {
 }
 
 type Manifest = Record<'characters' | 'skins' | 'enemies', Record<string, ManifestEntry>>
+let manifest: Promise<Manifest> | undefined
 
 const proxyBase = import.meta.env.DEV
   ? ''
@@ -28,6 +29,7 @@ function groupImages(imageIds: string[], variant?: string) {
   const groups = new Map<string, Set<string>>()
   for (const image of imageIds) {
     const id = image.replace(/\.png$/i, '')
+    if (!/^\w+$/.test(id)) continue
     const scriptId = id.replace(/_[a-z]$/i, '')
     const group = groups.get(scriptId) ?? new Set<string>()
     group.add(id)
@@ -44,10 +46,20 @@ function groupImages(imageIds: string[], variant?: string) {
   )
 }
 
-async function loadEntry(id: string, signal: AbortSignal) {
-  const response = await fetch(`${import.meta.env.BASE_URL}data.json`, { signal })
+async function fetchManifest(): Promise<Manifest> {
+  const response = await fetch(`${import.meta.env.BASE_URL}data.json`, { signal: AbortSignal.timeout(15000) })
   if (!response.ok) throw new Error('资源索引加载失败')
-  const data = (await response.json()) as Manifest
+  return response.json()
+}
+
+async function loadEntry(id: string, signal: AbortSignal) {
+  // 多次切换角色共用索引，单次加载取消不影响其他调用。
+  manifest ??= fetchManifest().catch(error => {
+    manifest = undefined
+    throw error
+  })
+  const data = await manifest
+  signal.throwIfAborted()
   const entry = data.enemies?.[id] ?? data.skins?.[id] ?? data.characters?.[id]
   if (!entry) throw new Error(`未找到 ID ${id} 的资源索引`)
   return entry
@@ -63,28 +75,46 @@ async function loadVersion(signal: AbortSignal) {
 }
 
 async function findAvailableGroup(imageIds: string[], version: string, signal: AbortSignal, variant?: string) {
+  const deadline = AbortSignal.timeout(15000)
   for (const group of groupImages(imageIds, variant)) {
+    signal.throwIfAborted()
+    const url = scriptUrl(group.scriptId, version)
+    if (hasAssetScript(group.scriptId, url)) return group
     try {
-      const response = await fetch(scriptUrl(group.scriptId, version), {
-        signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
-      })
+      const probe = AbortSignal.any([signal, deadline, AbortSignal.timeout(5000)])
+      let response = await fetch(url, { method: 'HEAD', signal: probe })
+      if (response.status === 405 || response.status === 501) {
+        response = await fetch(url, { signal: probe })
+        await response.body?.cancel()
+      }
       if (response.ok) return group
     } catch {
       signal.throwIfAborted()
+      if (deadline.aborted) throw new Error('资源探测超时，请检查网络或代理配置')
     }
   }
 }
 
 async function loadGroup(runtime: AnimationRuntime, group: AssetGroup, version: string, signal: AbortSignal) {
   signal.throwIfAborted()
-  const [images] = await Promise.all([
+  const [images, ctor] = await Promise.all([
     Promise.all(group.imageIds.map(id => loadImage(`${proxyBase}/img/cjs/${id}.png`, signal))),
-    loadScript(scriptUrl(group.scriptId, version)),
+    loadAssetScript(runtime, group.scriptId, scriptUrl(group.scriptId, version)),
   ])
   signal.throwIfAborted()
   group.imageIds.forEach((id, i) => {
     runtime.images[id] = images[i]
   })
+  signal.addEventListener(
+    'abort',
+    () => {
+      group.imageIds.forEach((id, i) => {
+        if (runtime.images[id] === images[i]) delete runtime.images[id]
+      })
+    },
+    { once: true },
+  )
+  return ctor
 }
 
 export async function loadCharacter(
@@ -101,21 +131,21 @@ export async function loadCharacter(
 
   signal.throwIfAborted()
   runtime.Game.version = Number(version) || version
-  await loadGroup(runtime, npc, version, signal)
+  const ctor = await loadGroup(runtime, npc, version, signal)
 
   const variant = variantOf(npc.scriptId)
   async function loadSpecial() {
     const special = await findAvailableGroup(entry.special ?? [], version, signal, variant)
     if (!special) return
-    await loadGroup(runtime, special, version, signal)
-    if (!runtime.lib[special.scriptId]) return
+    const effectCtor = await loadGroup(runtime, special, version, signal)
     return {
       type: 'effect' as const,
+      ctor: effectCtor,
       key: special.scriptId,
       label: '奥义动画',
       hideCharacter: !/^nsp_\d+_\d+$/i.test(special.scriptId),
     }
   }
 
-  return { scriptId: npc.scriptId, loadSpecial }
+  return { scriptId: npc.scriptId, ctor, loadSpecial }
 }

@@ -1,5 +1,7 @@
 import { defaultAssetBaseUrl, defaultImageBaseUrl, fetchGameVersion, withRetry } from './upstream'
 
+const notFoundTtl = 60
+
 interface Env {
   ALLOWED_ORIGINS?: string
   VERSION_TTL_SECONDS?: string
@@ -90,7 +92,8 @@ async function proxyUpstream(method: string, upstreamUrl: string, ttl: number) {
   try {
     const response = await withRetry(() => fetch(upstreamUrl, { ...cacheOptions(ttl), method }))
     const headers = new Headers(response.headers)
-    headers.set('Cache-Control', `public, max-age=0, s-maxage=${ttl}`)
+    const cacheTtl = response.ok ? ttl : response.status === 404 ? notFoundTtl : 0
+    headers.set('Cache-Control', cacheTtl ? `public, max-age=0, s-maxage=${cacheTtl}` : 'no-store')
     headers.set('X-Proxy-Upstream', upstreamUrl)
     headers.delete('set-cookie')
     return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
@@ -105,7 +108,7 @@ async function proxyUpstream(method: string, upstreamUrl: string, ttl: number) {
 function cacheOptions(ttl: number) {
   return {
     method: 'GET',
-    cf: { cacheEverything: true, cacheTtl: ttl, cacheTtlByStatus: { '200-299': ttl, '404': 60, '500-599': 0 } },
+    cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': ttl, '404': notFoundTtl, '500-599': 0 } },
   }
 }
 

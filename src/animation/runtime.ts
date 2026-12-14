@@ -13,7 +13,9 @@ export interface MovieClip {
   [name: string]: unknown
 }
 
-interface Stage {
+interface Stage extends EventListenerObject {
+  canvas: HTMLCanvasElement | null
+  enableDOMEvents: (enabled: boolean) => void
   addChild: (child: MovieClip) => void
   removeChild: (child: MovieClip) => void
   removeAllChildren: () => void
@@ -26,7 +28,7 @@ export interface AnimationRuntime {
   Game: { setting?: { cjs_mode: number }; version?: number | string; imgUri?: string }
   images: Record<string, HTMLImageElement>
   ss: Record<string, unknown>
-  lib: Record<string, (new () => MovieClip) | undefined>
+  lib: Record<string, ClipConstructor | undefined>
   createjs: {
     Stage: new (canvas: HTMLCanvasElement) => Stage
     Config?: { setPixelRatio?: (ratio: number) => void }
@@ -92,44 +94,64 @@ function setupGlobals() {
   return runtime
 }
 
-const scriptCache = new Map<string, { src: string; request: Promise<void> }>()
+export type ClipConstructor = new () => MovieClip
+const scriptCache = new Map<string, { src: string; request: Promise<ClipConstructor> }>()
+let runtimeReady: Promise<void> | undefined
 const timeoutMs = 15000
 
-export function loadScript(src: string) {
-  // 同名脚本会覆盖全局构造函数，切回旧版本时也必须重新执行。
-  const key = src.split('?')[0]
-  const cached = scriptCache.get(key)
-  if (cached?.src === src) return cached.request
-
-  const request = new Promise<void>((resolve, reject) => {
+function loadScript(src: string) {
+  return new Promise<void>((resolve, reject) => {
     const script = document.createElement('script')
-    const timer = window.setTimeout(() => fail('超时'), timeoutMs)
-    function fail(reason: string) {
+    const timer = window.setTimeout(() => finish('超时'), timeoutMs)
+    function finish(reason?: string) {
       window.clearTimeout(timer)
+      script.onload = script.onerror = null
       script.remove()
-      reject(new Error(`脚本加载${reason}: ${src}`))
+      if (reason) reject(new Error(`脚本加载${reason}: ${src}`))
+      else resolve()
     }
     script.src = src
     script.async = false
-    script.dataset.cjs = src
-    script.onload = () => {
-      window.clearTimeout(timer)
-      resolve()
-    }
-    script.onerror = () => fail('失败')
+    script.onload = () => finish()
+    script.onerror = () => finish('失败')
     document.head.appendChild(script)
-  }).catch(error => {
-    if (scriptCache.get(key)?.request === request) scriptCache.delete(key)
+  })
+}
+
+export function hasAssetScript(id: string, src: string) {
+  return scriptCache.get(id)?.src === src
+}
+
+export function loadAssetScript(runtime: AnimationRuntime, id: string, src: string) {
+  // 不同版本共用全局注册表。同名脚本按顺序执行，只接受本次注册的构造函数。
+  const previous = scriptCache.get(id)
+  if (previous?.src === src) return previous.request
+
+  const request = (async () => {
+    if (previous) await previous.request.catch(() => undefined)
+    delete runtime.lib[id]
+    await loadScript(src)
+    const ctor = runtime.lib[id]
+    if (typeof ctor !== 'function') throw new Error(`脚本未注册资源 ${id}，请检查版本号`)
+    return ctor
+  })().catch(error => {
+    if (scriptCache.get(id)?.request === request) scriptCache.delete(id)
     throw error
   })
-  scriptCache.set(key, { src, request })
+  scriptCache.set(id, { src, request })
   return request
 }
 
 export async function loadRuntime() {
   const runtime = setupGlobals()
-  await loadScript(`${import.meta.env.BASE_URL}js/runtime/createjs.js`)
-  if (!runtime.createjs?.Ticker) throw new Error('CreateJS 运行时不可用')
+  runtimeReady ??= loadScript(`${import.meta.env.BASE_URL}js/runtime/createjs.js`)
+  try {
+    await runtimeReady
+    if (!runtime.createjs?.Ticker) throw new Error('CreateJS 运行时不可用')
+  } catch (error) {
+    runtimeReady = undefined
+    throw error
+  }
   runtime.createjs.Config?.setPixelRatio?.(1)
   return runtime
 }

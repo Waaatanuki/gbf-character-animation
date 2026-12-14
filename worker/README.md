@@ -124,7 +124,7 @@ function getRemoteImageUrl(imageId: string) {
 1. 尽量贴近你现有项目的 `js/cjs`、`img/cjs` 目录约定，切换成本低。
 2. 只开放脚本、图片、版本号这三类必需请求，避免做成泛用公开代理。
 3. 脚本地址把 `version` 放到查询参数里，方便和 `/version` 接口配套使用。
-4. Worker 会在边缘缓存 200 响应，并对 404 使用短缓存，降低重复回源。
+4. 脚本和图片成功响应按 `ASSET_TTL_SECONDS` 缓存，404 缓存 60 秒，其他错误响应向下游返回 `no-store`。
 
 ## 生产建议
 

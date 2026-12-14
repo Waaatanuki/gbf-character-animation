@@ -45,7 +45,7 @@ function selectTheme(mode: ThemeMode) {
       v-for="mode in modes"
       :key="mode.key"
       :title="mode.label"
-      class="theme-toggle-option cursor-pointer focus-within:outline-2 focus-within:outline-focus"
+      class="theme-toggle-option cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus"
       :class="{ 'theme-toggle-option-active': theme === mode.key }"
     >
       <input

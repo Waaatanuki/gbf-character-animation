@@ -1,137 +1,96 @@
 import { applyPalette, GIFEncoder, quantize } from 'gifenc'
-import type { GifExportQualityOption } from './quality'
 import { framesPerSecond } from '../animation/player'
+import type { GifExportQualityOption } from './quality'
 
-interface GifFrameSet {
-  frames: Uint8ClampedArray[]
-  width: number
-  height: number
-}
+const samplesPerFrame = 1024
+const maxStoredBytes = 128 * 1024 * 1024
 
-interface PixelBounds {
-  left: number
-  top: number
-  right: number
-  bottom: number
-}
-
-function findTransparentIndex(palette: number[][]) {
-  return palette.findIndex(color => color[3] === 0)
-}
-
-function findOpaqueBounds(frame: Uint8ClampedArray, width: number, height: number) {
+export function createEncoder(quality: GifExportQualityOption) {
+  const { width, height, tickStep, maxTicks, maxColors } = quality
+  const frames: Blob[] = []
+  const samples = new Uint32Array(Math.ceil(maxTicks / tickStep) * samplesPerFrame)
+  let sampleCount = 0
+  let storedBytes = 0
   let left = width
   let top = height
   let right = -1
   let bottom = -1
 
-  for (let y = 0; y < height; y += 1) {
-    const rowOffset = y * width * 4
-    for (let x = 0; x < width; x += 1) {
-      if (frame[rowOffset + x * 4 + 3] === 0) continue
+  async function addFrame(data: Uint8ClampedArray<ArrayBuffer>) {
+    const pixels = new Uint32Array(data.buffer)
+    // 每帧从可见像素中均匀抽样。全局调色板只保存有限样本，透明色单独预留。
+    const start = sampleCount
+    let visible = 0
+    for (let i = 0; i < pixels.length; i++) {
+      if (data[i * 4 + 3] < 128) {
+        pixels[i] = 0
+        continue
+      }
+      const x = i % width
+      const y = Math.floor(i / width)
+      left = Math.min(left, x)
+      top = Math.min(top, y)
+      right = Math.max(right, x)
+      bottom = Math.max(bottom, y)
 
-      if (x < left) left = x
-      if (y < top) top = y
-      if (x > right) right = x
-      if (y > bottom) bottom = y
-    }
-  }
-
-  if (right < 0 || bottom < 0) return null
-
-  return { left, top, right, bottom }
-}
-
-function trimGifFrames(frames: Uint8ClampedArray[], width: number, height: number, padding = 1): GifFrameSet {
-  let bounds: PixelBounds | null = null
-
-  for (const frame of frames) {
-    const currentBounds = findOpaqueBounds(frame, width, height)
-    if (!currentBounds) continue
-
-    if (!bounds) {
-      bounds = currentBounds
-      continue
+      visible++
+      if (visible <= samplesPerFrame) samples[sampleCount++] = pixels[i]
+      else {
+        const slot = Math.floor(Math.random() * visible)
+        if (slot < samplesPerFrame) samples[start + slot] = pixels[i]
+      }
     }
 
-    bounds.left = Math.min(bounds.left, currentBounds.left)
-    bounds.top = Math.min(bounds.top, currentBounds.top)
-    bounds.right = Math.max(bounds.right, currentBounds.right)
-    bounds.bottom = Math.max(bounds.bottom, currentBounds.bottom)
+    // 所有帧共用裁剪区域，先无损压缩，等动作结束后再逐帧解压编码。
+    const stream = new Blob([data]).stream().pipeThrough(new CompressionStream('deflate'))
+    const compressed = await new Response(stream).blob()
+    storedBytes += compressed.size
+    if (storedBytes > maxStoredBytes) throw new Error('录制数据过大，请降低导出画质后重试')
+    frames.push(compressed)
   }
 
-  if (!bounds) {
-    return {
-      frames,
-      width,
-      height,
+  async function finish(ticks: number, progress: (percent: number) => void) {
+    if (!sampleCount) throw new Error('未采集到可见画面，请检查动作或资源')
+    const palette = quantize(new Uint8Array(samples.slice(0, sampleCount).buffer), maxColors - 1, { format: 'rgb444' })
+    const transparentIndex = palette.length
+    const gifPalette = [...palette, [0, 0, 0]]
+    const gif = GIFEncoder()
+    const x = Math.max(0, left - 1)
+    const y = Math.max(0, top - 1)
+    const w = Math.min(width, right + 2) - x
+    const h = Math.min(height, bottom + 2) - y
+    const cropped = new Uint8Array(w * h * 4)
+    const count = frames.length
+    let elapsed = 0
+
+    for (let i = 0; i < count; i++) {
+      const stream = frames.shift()!.stream().pipeThrough(new DecompressionStream('deflate'))
+      const frame = new Uint8Array(await new Response(stream).arrayBuffer())
+      for (let row = 0; row < h; row++) {
+        const start = ((y + row) * width + x) * 4
+        cropped.set(frame.subarray(start, start + w * 4), row * w * 4)
+      }
+      const bitmap = applyPalette(cropped, palette, 'rgb444')
+      for (let j = 0; j < bitmap.length; j++) {
+        if (!cropped[j * 4 + 3]) bitmap[j] = transparentIndex
+      }
+
+      // GIF 的延迟单位是百分之一秒。按累计时间取整，最后一帧只占剩余时长。
+      const end = Math.round((Math.min((i + 1) * tickStep, ticks) * 100) / framesPerSecond)
+      gif.writeFrame(bitmap, w, h, {
+        palette: i === 0 ? gifPalette : undefined,
+        delay: (end - elapsed) * 10,
+        repeat: 0,
+        transparent: true,
+        transparentIndex,
+        dispose: 2,
+      })
+      elapsed = end
+      progress(Math.round(((i + 1) * 100) / count))
     }
+    gif.finish()
+    return new Blob([gif.bytesView()], { type: 'image/gif' })
   }
 
-  const left = Math.max(0, bounds.left - padding)
-  const top = Math.max(0, bounds.top - padding)
-  const right = Math.min(width - 1, bounds.right + padding)
-  const bottom = Math.min(height - 1, bounds.bottom + padding)
-  const trimmedWidth = Math.max(1, right - left + 1)
-  const trimmedHeight = Math.max(1, bottom - top + 1)
-
-  if (trimmedWidth === width && trimmedHeight === height && left === 0 && top === 0) {
-    return {
-      frames,
-      width,
-      height,
-    }
-  }
-
-  const trimmedFrames = frames.map(frame => {
-    const nextFrame = new Uint8ClampedArray(trimmedWidth * trimmedHeight * 4)
-
-    for (let y = 0; y < trimmedHeight; y += 1) {
-      const sourceStart = ((top + y) * width + left) * 4
-      const sourceEnd = sourceStart + trimmedWidth * 4
-      nextFrame.set(frame.subarray(sourceStart, sourceEnd), y * trimmedWidth * 4)
-    }
-
-    return nextFrame
-  })
-
-  return {
-    frames: trimmedFrames,
-    width: trimmedWidth,
-    height: trimmedHeight,
-  }
-}
-
-export function encodeGif(frames: Uint8ClampedArray[], quality: GifExportQualityOption) {
-  const gifExportDelay = Math.round((1000 * quality.tickStep) / framesPerSecond)
-  const trimmedFrameSet = trimGifFrames(frames, quality.width, quality.height)
-  const rgba = new Uint8Array(trimmedFrameSet.frames.length * trimmedFrameSet.frames[0].length)
-  let offset = 0
-  for (const frame of trimmedFrameSet.frames) {
-    rgba.set(frame, offset)
-    offset += frame.length
-  }
-
-  const palette = quantize(rgba, quality.maxColors, {
-    format: 'rgba4444',
-    oneBitAlpha: true,
-    clearAlpha: false,
-  })
-  const transparentIndex = findTransparentIndex(palette)
-
-  const gif = GIFEncoder()
-  trimmedFrameSet.frames.forEach((frame, index) => {
-    const bitmap = applyPalette(frame, palette, 'rgba4444')
-    gif.writeFrame(bitmap, trimmedFrameSet.width, trimmedFrameSet.height, {
-      palette: index === 0 ? palette : undefined,
-      delay: gifExportDelay,
-      repeat: 0,
-      transparent: transparentIndex >= 0,
-      transparentIndex: transparentIndex >= 0 ? transparentIndex : 0,
-      // 透明背景动画必须在下一帧前清掉上一帧，否则移动角色会留下残影。
-      dispose: 2,
-    })
-  })
-  gif.finish()
-  return gif.bytes()
+  return { addFrame, finish }
 }

@@ -46,6 +46,7 @@ function normalizeAssetList(value: unknown) {
   return value
     .filter((item): item is string => typeof item === 'string' && item.length > 0)
     .map(item => item.replace(/\.png$/i, ''))
+    .filter(id => /^\w+$/.test(id))
 }
 
 function pickAnimationEntries(entries: unknown, indexes: AnimationEntryIndexes) {

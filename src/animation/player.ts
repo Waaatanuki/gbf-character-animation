@@ -1,4 +1,4 @@
-import { bindSpecialMotion, type AnimationRuntime, type MovieClip } from './runtime'
+import { bindSpecialMotion, type AnimationRuntime, type ClipConstructor, type MovieClip } from './runtime'
 
 export const stageSize = 640
 export const framesPerSecond = 30
@@ -13,7 +13,7 @@ export const motions = [
 ] as const
 
 type Motion = (typeof motions)[number]
-type Effect = { type: 'effect'; key: string; label: string; hideCharacter: boolean }
+type Effect = { type: 'effect'; key: string; label: string; hideCharacter: boolean; ctor: ClipConstructor }
 export type Action = Motion | Effect
 
 function child(clip: MovieClip, key: string) {
@@ -25,23 +25,26 @@ function isFinished(clip: MovieClip | undefined) {
   return clip && frames > 0 && clip.currentFrame >= frames - 1
 }
 
-export function createPlayer(canvas: HTMLCanvasElement, runtime: AnimationRuntime, scriptId: string) {
-  const Character = runtime.lib[scriptId]
-  if (!Character) throw new Error('未找到角色构造函数')
+export function createPlayer(
+  canvas: HTMLCanvasElement,
+  runtime: AnimationRuntime,
+  character: { scriptId: string; ctor: ClipConstructor },
+) {
+  const { scriptId, ctor: Character } = character
 
   // GBF CreateJS 的 WebGL 分支依赖游戏环境，独立页面使用 2D 渲染器。
   canvas.setAttribute('cjs-context', '2d')
   canvas.setAttribute('cjs-noclip', '')
   canvas.width = canvas.height = stageSize
   const { Stage, Ticker } = runtime.createjs
-  const stage = new Stage(canvas)
   const npc = new Character()
   npc.scaleX = npc.scaleY = 0.8
   npc.x = stageSize * 0.5
   npc.y = stageSize * 0.8
-  stage.addChild(npc)
+  const stage = new Stage(canvas)
+  // 运行时默认把锚点跳转当作离开游戏，会清空所有舞台并停止 Ticker。
+  window.removeEventListener('hashchange', stage)
   const root = child(npc, scriptId) ?? npc
-  stage.update()
 
   let clip: MovieClip | undefined
   let effectClip: MovieClip | undefined
@@ -59,11 +62,9 @@ export function createPlayer(canvas: HTMLCanvasElement, runtime: AnimationRuntim
   }
 
   function startEffect(effect: Effect) {
-    const EffectClip = runtime.lib[effect.key]
-    if (!EffectClip) throw new Error('未找到特效构造函数')
     if (effectClip) stage.removeChild(effectClip)
     npc.visible = !effect.hideCharacter
-    effectClip = new EffectClip()
+    effectClip = new effect.ctor()
     effectClip.scaleX = effectClip.scaleY = 1
     effectClip.x = effectClip.y = 0
     effectClip.loop = false
@@ -102,11 +103,18 @@ export function createPlayer(canvas: HTMLCanvasElement, runtime: AnimationRuntim
   }
 
   // 先更新画布、推进动作，再通知录制方，确保最后一帧也能被采集。
-  play(action)
   const unbind = bindSpecialMotion(() => startMotion('mortal_A'))
-  Ticker.setFPS?.(framesPerSecond, true)
-  Ticker.addEventListener('tick', stage)
-  Ticker.addEventListener('tick', advance)
+  try {
+    stage.addChild(npc)
+    stage.update()
+    play(action)
+    Ticker.setFPS?.(framesPerSecond, true)
+    Ticker.addEventListener('tick', stage)
+    Ticker.addEventListener('tick', advance)
+  } catch (error) {
+    dispose()
+    throw error
+  }
 
   function onFrame(callback: (cycles: number) => void) {
     const listener = () => callback(cycles)
@@ -118,7 +126,10 @@ export function createPlayer(canvas: HTMLCanvasElement, runtime: AnimationRuntim
     unbind()
     Ticker.removeEventListener('tick', advance)
     Ticker.removeEventListener('tick', stage)
+    window.removeEventListener('unload', stage)
+    stage.enableDOMEvents(false)
     stage.removeAllChildren()
+    stage.canvas = null
   }
 
   return { canvas, play, onFrame, dispose }

@@ -34,7 +34,7 @@ export function useCharacterStage(
         signal.throwIfAborted()
         const assets = await loadCharacter(runtime, id.trim(), signal, version)
         signal.throwIfAborted()
-        player.value = createPlayer(element, runtime, assets.scriptId)
+        player.value = createPlayer(element, runtime, assets)
 
         // 本体先进入就绪状态，特效缺失或请求失败时仍可预览和导出基础动作。
         const effect = await assets.loadSpecial()

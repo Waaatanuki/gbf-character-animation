@@ -25,7 +25,7 @@ declare module 'gifenc' {
 
   export interface GifEncoderInstance {
     finish: () => void
-    bytes: () => Uint8Array
+    bytesView: () => Uint8Array<ArrayBuffer>
     writeFrame: (index: Uint8Array, width: number, height: number, options?: GifFrameOptions) => void
   }
 

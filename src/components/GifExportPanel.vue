@@ -6,19 +6,19 @@ import { qualityOptions } from '../gif/quality'
 const props = defineProps<{ characterId: string; player?: Player; action: Action }>()
 const emit = defineEmits<{ busy: [value: boolean] }>()
 const selectedGifMirror = shallowRef(false)
-const isExportingGif = shallowRef(false)
+const recording = shallowRef<AbortController>()
+const isExportingGif = computed(() => !!recording.value)
+const progress = shallowRef('')
 const exportErrorMessage = shallowRef('')
 const gifExportQualityOptions = computed(() => qualityOptions(props.player?.canvas.width, props.player?.canvas.height))
 const selectedGifQualityIndex = shallowRef(gifExportQualityOptions.value.findIndex(option => option.key === 'balanced'))
 const selectedGifQuality = computed(() => gifExportQualityOptions.value[selectedGifQualityIndex.value])
-const exportButtonLabel = computed(() => (isExportingGif.value ? '导出中…' : `导出 ${props.action.label} GIF`))
 
-let recording: AbortController | undefined
 watch(
   () => props.player,
   (_, __, onCleanup) => {
     exportErrorMessage.value = ''
-    onCleanup(() => recording?.abort())
+    onCleanup(() => recording.value?.abort())
   },
   { immediate: true },
 )
@@ -27,8 +27,8 @@ async function exportSelectedGif() {
   const { player, action, characterId } = props
   if (!player || isExportingGif.value) return
   const controller = new AbortController()
-  recording = controller
-  isExportingGif.value = true
+  recording.value = controller
+  progress.value = '正在准备导出…'
   emit('busy', true)
   exportErrorMessage.value = ''
   try {
@@ -38,13 +38,15 @@ async function exportSelectedGif() {
       quality: selectedGifQuality.value,
       mirrored: selectedGifMirror.value,
       signal: controller.signal,
+      onProgress: status => {
+        progress.value = status
+      },
     })
   } catch (error) {
     if (!controller.signal.aborted)
       exportErrorMessage.value = `GIF 导出失败：${error instanceof Error ? error.message : String(error)}`
   } finally {
-    isExportingGif.value = false
-    recording = undefined
+    recording.value = undefined
     emit('busy', false)
   }
 }
@@ -100,13 +102,18 @@ async function exportSelectedGif() {
       />
     </label>
 
+    <div v-if="recording" class="flex items-center justify-between gap-3">
+      <span class="apple-caption text-ink">{{ progress }}</span>
+      <button type="button" class="apple-filter-button shrink-0" @click="recording.abort()">取消导出</button>
+    </div>
     <button
+      v-else
       type="button"
       class="apple-cta w-full shrink-0 sm:w-auto"
-      :disabled="!player || isExportingGif"
-      @click="exportSelectedGif()"
+      :disabled="!player"
+      @click="exportSelectedGif"
     >
-      {{ exportButtonLabel }}
+      导出 {{ action.label }} GIF
     </button>
   </div>
 
