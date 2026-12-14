@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "deploy": "wrangler deploy && node checkHealth.mjs",
     "cf-typegen": "wrangler types"
   },
   "devDependencies": {

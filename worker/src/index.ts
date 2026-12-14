@@ -5,7 +5,8 @@ const notFoundTtl = 60
 interface Env {
   ALLOWED_ORIGINS?: string
   VERSION_TTL_SECONDS?: string
-  ASSET_TTL_SECONDS?: string
+  SCRIPT_TTL_SECONDS?: string
+  IMAGE_TTL_SECONDS?: string
   GAME_HOME_URL?: string
   ASSET_BASE_URL?: string
   IMAGE_BASE_URL?: string
@@ -51,17 +52,20 @@ async function route(request: Request, env: Env) {
   if (pathname === '/health') return json({ ok: true })
   if (pathname === '/version') return handleVersion(env)
 
-  const ttl = getPositiveInt(env.ASSET_TTL_SECONDS, 86400)
   const script = pathname.match(/^\/js\/cjs\/(\w+\.js)$/i)
   if (script) {
     const version = searchParams.get('version')
     if (!version || !/^\d+$/.test(version)) return json({ error: '缺少合法的 version 查询参数' }, 400)
+    const ttl = getPositiveInt(env.SCRIPT_TTL_SECONDS, 2592000)
     const base = env.ASSET_BASE_URL || defaultAssetBaseUrl
     return proxyUpstream(request.method, `${base}/${version}/js/cjs/${script[1]}`, ttl)
   }
 
   const image = pathname.match(/^\/img\/cjs\/(\w+\.png)$/i)
-  if (image) return proxyUpstream(request.method, `${env.IMAGE_BASE_URL || defaultImageBaseUrl}/${image[1]}`, ttl)
+  if (image) {
+    const ttl = getPositiveInt(env.IMAGE_TTL_SECONDS, 86400)
+    return proxyUpstream(request.method, `${env.IMAGE_BASE_URL || defaultImageBaseUrl}/${image[1]}`, ttl)
+  }
 
   return json(
     {
@@ -82,7 +86,7 @@ async function handleVersion(env: Env) {
   try {
     const version = await fetchGameVersion({ url: env.GAME_HOME_URL || undefined, init: cacheOptions(ttl) })
     if (!version) return json({ error: '未能从首页提取版本号' }, 502)
-    return json({ version }, 200, `public, max-age=60, s-maxage=${ttl}`)
+    return json({ version }, 200, `public, max-age=${ttl}`)
   } catch (error) {
     return json({ error: '版本请求失败', detail: error instanceof Error ? error.message : String(error) }, 502)
   }
@@ -93,7 +97,7 @@ async function proxyUpstream(method: string, upstreamUrl: string, ttl: number) {
     const response = await withRetry(() => fetch(upstreamUrl, { ...cacheOptions(ttl), method }))
     const headers = new Headers(response.headers)
     const cacheTtl = response.ok ? ttl : response.status === 404 ? notFoundTtl : 0
-    headers.set('Cache-Control', cacheTtl ? `public, max-age=0, s-maxage=${cacheTtl}` : 'no-store')
+    headers.set('Cache-Control', cacheTtl ? `public, max-age=${cacheTtl}` : 'no-store')
     headers.set('X-Proxy-Upstream', upstreamUrl)
     headers.delete('set-cookie')
     return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
@@ -108,7 +112,7 @@ async function proxyUpstream(method: string, upstreamUrl: string, ttl: number) {
 function cacheOptions(ttl: number) {
   return {
     method: 'GET',
-    cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': ttl, '404': notFoundTtl, '500-599': 0 } },
+    cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': ttl, '404': notFoundTtl, '500-599': -1 } },
   }
 }
 

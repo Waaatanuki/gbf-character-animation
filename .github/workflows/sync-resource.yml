@@ -1,0 +1,71 @@
+name: Sync GBFAL resources
+
+on:
+  schedule:
+    # 每天北京时间 04:00
+    - cron: '0 20 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: sync-resource
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      revision: ${{ steps.commit.outputs.revision }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm fetch:resource
+      - name: Commit updated index
+        id: commit
+        run: |
+          git add public/data.json public/data.meta.json
+          if git diff --cached --quiet; then
+            echo "索引没有变化，跳过提交和部署"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'chore: 同步 GBFAL 动画资源索引'
+          git push origin HEAD:main
+          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: sync
+    if: needs.sync.outputs.revision != ''
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/deploy-pages.yml
+    with:
+      revision: ${{ needs.sync.outputs.revision }}
+
+  check-proxy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node worker/checkHealth.mjs

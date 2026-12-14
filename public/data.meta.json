@@ -1,0 +1,13 @@
+{
+  "source": "MizaGBF/GBFAL",
+  "gitBlob": "ad136f70be61e294eb739ebfd6bae0925d7baa9e",
+  "hash": "719a31b6b95df0fb8227dd545c78ed3445f7410bfe4f75231abf1485bd104187",
+  "updatedAt": "2026-12-14T14:44:49.475Z",
+  "version": null,
+  "counts": {
+    "characters": 1033,
+    "skins": 251,
+    "enemies": 2919,
+    "job": 123
+  }
+}

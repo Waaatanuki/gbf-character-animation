@@ -1,86 +1,75 @@
-import { mkdir, writeFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
-import process from 'node:process'
+import { createHash } from 'node:crypto'
+import { mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { Manifest, ManifestEntry } from '../types/manifest'
+import type { ResourceMeta } from '../types/manifest'
 import { fetchGameVersion, withRetry } from '../worker/src/upstream'
+import { normalizePayload } from './resource/normalize'
+import { validateManifest } from './resource/validate'
 
 const sourceUrl = 'https://raw.githubusercontent.com/MizaGBF/GBFAL/refs/heads/main/json/data.json'
-const outputPath = fileURLToPath(new URL('../public/data.json', import.meta.url))
+const directory = fileURLToPath(new URL('../public/', import.meta.url))
+const indexPath = join(directory, 'data.json')
+const metaPath = join(directory, 'data.meta.json')
 
-interface AnimationEntryIndexes {
-  npc: number
-  special: number
-}
-
-const characterEntryIndexes: AnimationEntryIndexes = {
-  npc: 0,
-  special: 2,
-}
-
-const enemyEntryIndexes: AnimationEntryIndexes = {
-  npc: 1,
-  special: 4,
-}
-
-function normalizePayload(source: unknown): Manifest {
-  const characters = pickAnimationEntries((source as Record<string, unknown>)?.characters, characterEntryIndexes)
-  const skins = pickAnimationEntries((source as Record<string, unknown>)?.skins, characterEntryIndexes)
-  const enemies = pickAnimationEntries((source as Record<string, unknown>)?.enemies, enemyEntryIndexes)
-  const job = pickAnimationEntries((source as Record<string, unknown>)?.job, { npc: 7, special: 9 })
-  if (!Object.keys(job).length) throw new Error('未找到主角职业及皮肤数据')
-  return { characters, skins, enemies, job }
-}
-
-function normalizeAssetList(value: unknown) {
-  if (!Array.isArray(value)) return []
-
-  return value
-    .filter((item): item is string => typeof item === 'string' && item.length > 0)
-    .map(item => item.replace(/\.png$/i, ''))
-    .filter(id => /^\w+$/.test(id))
-}
-
-function pickAnimationEntries(entries: unknown, indexes: AnimationEntryIndexes) {
-  if (!entries || typeof entries !== 'object') return {}
-
-  const result: Record<string, ManifestEntry> = {}
-
-  for (const [id, value] of Object.entries(entries)) {
-    if (!Array.isArray(value)) continue
-
-    const npc = normalizeAssetList(value[indexes.npc])
-    const special = normalizeAssetList(value[indexes.special])
-    if (!npc.length && !special.length) continue
-
-    result[id] = { npc, special }
+async function readLocal(path: string) {
+  try {
+    return await readFile(path, 'utf8')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
   }
-
-  return result
 }
 
 async function main() {
-  const source = await withRetry(async () => {
-    const response = await fetch(sourceUrl)
+  const [oldIndex, oldMeta] = await Promise.all([readLocal(indexPath), readLocal(metaPath)])
+  const previous: ResourceMeta | undefined = oldMeta ? JSON.parse(oldMeta) : undefined
+  const raw = await withRetry(async () => {
+    const response = await fetch(sourceUrl, { signal: AbortSignal.timeout(45000) })
     if (!response.ok) throw new Error(`远端 data.json 获取失败: ${response.status} ${response.statusText}`)
-
-    return response.json()
+    return Buffer.from(await response.arrayBuffer())
   }, 1000)
-  const payload = normalizePayload(source)
 
-  await mkdir(dirname(outputPath), { recursive: true })
-  await writeFile(outputPath, JSON.stringify(payload), 'utf8')
+  const data = normalizePayload(JSON.parse(raw.toString('utf8')))
+  const counts = validateManifest(data, previous)
+  const index = JSON.stringify(data)
+  const hash = createHash('sha256').update(index).digest('hex')
+  if (oldIndex === index && previous?.hash === hash) {
+    console.log('动画资源索引没有变化')
+    return
+  }
 
-  console.log(`已写入 ${outputPath}`)
-  console.log(`characters: ${Object.keys(payload.characters).length}`)
-  console.log(`skins: ${Object.keys(payload.skins).length}`)
-  console.log(`enemies: ${Object.keys(payload.enemies).length}`)
-  console.log(`job: ${Object.keys(payload.job).length}`)
-
-  // 版本号只用于诊断，游戏首页不可用时也能更新 GBFAL 索引。
+  // 网站维护时仍可同步索引，保留上次成功取得的版本。
   const version = await fetchGameVersion({ init: { signal: AbortSignal.timeout(8000) } }).catch(() => undefined)
-  if (version) console.log(`version: ${version}`)
-  else console.warn('未能获取游戏资源版本号，索引已更新')
+  const meta: ResourceMeta = {
+    source: 'MizaGBF/GBFAL',
+    gitBlob: createHash('sha1').update(`blob ${raw.length}\0`).update(raw).digest('hex'),
+    hash,
+    updatedAt: new Date().toISOString(),
+    version: version ?? previous?.version ?? null,
+    counts,
+  }
+
+  const temp = await mkdtemp(join(directory, '.sync-'))
+  try {
+    const nextIndex = join(temp, 'data.json')
+    const nextMeta = join(temp, 'data.meta.json')
+    await writeFile(nextIndex, index)
+    await writeFile(nextMeta, JSON.stringify(meta, null, 2) + '\n')
+    await rename(nextIndex, indexPath)
+    try {
+      await rename(nextMeta, metaPath)
+    } catch (error) {
+      if (oldIndex === undefined) await rm(indexPath)
+      else {
+        await writeFile(nextIndex, oldIndex)
+        await rename(nextIndex, indexPath)
+      }
+      throw error
+    }
+  } finally {
+    await rm(temp, { recursive: true, force: true })
+  }
+  console.log('已更新动画资源索引', meta)
 }
 
 main().catch(error => {

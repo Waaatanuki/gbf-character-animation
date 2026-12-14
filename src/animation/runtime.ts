@@ -110,6 +110,7 @@ function loadScript(src: string) {
       if (reason) reject(new Error(`脚本加载${reason}: ${src}`))
       else resolve()
     }
+    script.crossOrigin = 'anonymous'
     script.src = src
     script.async = false
     script.onload = () => finish()
@@ -156,9 +157,32 @@ export async function loadRuntime() {
   return runtime
 }
 
+// 仅缓存已加载的图片，取消中的请求不会影响下一个角色。
+const imageCache = new Map<string, HTMLImageElement>()
+const pixelLimit = 8 * 1024 * 1024
+let cachedPixels = 0
+
+function rememberImage(src: string, image: HTMLImageElement) {
+  const pixels = image.naturalWidth * image.naturalHeight
+  if (pixels > pixelLimit || imageCache.has(src)) return
+  for (const [key, old] of imageCache) {
+    if (cachedPixels + pixels <= pixelLimit && imageCache.size < 32) break
+    imageCache.delete(key)
+    cachedPixels -= old.naturalWidth * old.naturalHeight
+  }
+  imageCache.set(src, image)
+  cachedPixels += pixels
+}
+
 export function loadImage(src: string, signal: AbortSignal) {
+  signal.throwIfAborted()
+  const cached = imageCache.get(src)
+  if (cached) {
+    imageCache.delete(src)
+    imageCache.set(src, cached)
+    return Promise.resolve(cached)
+  }
   return new Promise<HTMLImageElement>((resolve, reject) => {
-    signal.throwIfAborted()
     const image = new Image()
     image.crossOrigin = 'anonymous'
     const timer = window.setTimeout(() => finish(new Error(`图片加载超时: ${src}`)), timeoutMs)
@@ -170,7 +194,10 @@ export function loadImage(src: string, signal: AbortSignal) {
       if (error) {
         image.removeAttribute('src')
         reject(error)
-      } else resolve(image)
+      } else {
+        rememberImage(src, image)
+        resolve(image)
+      }
     }
     signal.addEventListener('abort', abort, { once: true })
     image.onload = () => finish()

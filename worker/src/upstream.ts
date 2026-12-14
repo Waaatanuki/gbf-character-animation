@@ -26,7 +26,10 @@ export async function fetchGameVersion(options: { url?: string; init?: RequestIn
   const { url = defaultGameHomeUrl, init, delayMs } = options
   const homepage = await withRetry(async () => {
     const response = await fetch(url, init)
-    if (!response.ok) throw new Error(`请求失败: ${response.status} ${response.statusText}`)
+    if (!response.ok) {
+      await response.body?.cancel()
+      throw new Error(`请求失败: ${response.status} ${response.statusText}`)
+    }
     return response.text()
   }, delayMs)
   return homepage.match(/"version"\s*:\s*"(\d+)"/)?.[1]

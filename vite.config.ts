@@ -1,3 +1,4 @@
+import resourceMeta from './public/data.meta.json'
 import vue from '@vitejs/plugin-vue'
 import UnoCSS from 'unocss/vite'
 import { defineConfig, loadEnv } from 'vite-plus'
@@ -9,6 +10,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     base,
+    define: { __RESOURCE_META__: JSON.stringify(resourceMeta) },
     plugins: [createLocalVersionRoute(), vue(), UnoCSS({ inspector: false })],
     server: { proxy: assetProxy },
     lint: {

@@ -1,19 +1,25 @@
 <script setup lang="ts">
 import { shallowRef } from 'vue'
+import { defaultVersion } from './animation/assets'
 import CharacterStage from './components/CharacterStage.vue'
 import ThemeModeToggle from './components/ThemeModeToggle.vue'
 
-const defaults = { characterId: '310901', version: '1796353100' }
+const defaults = { characterId: '310901', version: defaultVersion }
 const characterIdInput = shallowRef(defaults.characterId)
 const versionInput = shallowRef(defaults.version)
 const activeRequest = shallowRef(defaults)
 const characterStageKey = shallowRef(0)
+const updatedAt = __RESOURCE_META__.updatedAt
+const indexDate = new Date(updatedAt).toLocaleDateString('zh-CN')
+const total = Object.values(__RESOURCE_META__.counts)
+  .reduce((sum, count) => sum + count, 0)
+  .toLocaleString('zh-CN')
 
 function loadResources() {
   const characterId = characterIdInput.value.trim()
   if (!characterId) return
   activeRequest.value = { characterId, version: versionInput.value.trim() }
-  characterStageKey.value += 1
+  characterStageKey.value++
 }
 </script>
 
@@ -80,7 +86,10 @@ function loadResources() {
     <CharacterStage :key="characterStageKey" v-bind="activeRequest" />
   </main>
 
-  <footer class="workspace py-6 text-center text-xs text-muted">Powered by Waaatanuki</footer>
+  <footer class="workspace py-6 text-center text-xs text-muted">
+    <p>索引更新于 <time :datetime="updatedAt">{{ indexDate }}</time> · 收录 {{ total }} 条资源</p>
+    <p class="mt-1">Powered by Waaatanuki</p>
+  </footer>
 </template>
 
 <style scoped>

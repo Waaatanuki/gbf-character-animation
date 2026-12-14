@@ -9,6 +9,7 @@
   },
   "vars": {
     "VERSION_TTL_SECONDS": "300",
-    "ASSET_TTL_SECONDS": "86400",
+    "SCRIPT_TTL_SECONDS": "2592000",
+    "IMAGE_TTL_SECONDS": "86400",
   },
 }

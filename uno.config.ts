@@ -1,11 +1,4 @@
-import {
-  defineConfig,
-  presetAttributify,
-  presetIcons,
-  presetWind3,
-  transformerDirectives,
-  transformerVariantGroup,
-} from 'unocss'
+import { defineConfig, presetIcons, presetWind3 } from 'unocss'
 
 export default defineConfig({
   shortcuts: [
@@ -34,13 +27,11 @@ export default defineConfig({
   ],
   presets: [
     presetWind3(),
-    presetAttributify(),
     presetIcons({
       scale: 1.2,
       warn: true,
     }),
   ],
-  transformers: [transformerDirectives(), transformerVariantGroup()],
   theme: {
     colors: {
       surfacesoft: 'var(--surface-soft)',

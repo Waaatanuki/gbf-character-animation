@@ -11,6 +11,7 @@ export function useCharacterStage(
   const isJob = shallowRef(false)
   const reloadKey = shallowRef(0)
   const player = shallowRef<Player>()
+  const resolvedVersion = shallowRef('')
   const errorMessage = shallowRef('')
   const special = shallowRef<Action>()
   const selected = shallowRef<Action>(motions[0])
@@ -33,15 +34,17 @@ export function useCharacterStage(
       })
 
       errorMessage.value = ''
+      resolvedVersion.value = ''
       selected.value = motions[0]
       special.value = undefined
       try {
-        const [runtime, resource] = await Promise.all([loadRuntime(), loadEntry(id.trim(), signal)])
+        const [runtime, resource] = await Promise.all([loadRuntime(), loadEntry(id.trim(), signal, currentGender)])
         signal.throwIfAborted()
         isJob.value = resource.isJob
-        const assets = await loadCharacter(runtime, resource, signal, currentGender, version)
+        const assets = await loadCharacter(runtime, resource, signal, version)
         signal.throwIfAborted()
         const currentPlayer = createPlayer(element, runtime, assets)
+        resolvedVersion.value = assets.version
         player.value = currentPlayer
 
         // 本体先进入就绪状态，特效缺失或请求失败时仍可预览和导出基础动作。
@@ -66,5 +69,5 @@ export function useCharacterStage(
     reloadKey.value++
   }
 
-  return { player, actions, selected, select, status, errorMessage, gender, isJob, retry }
+  return { player, actions, selected, select, status, errorMessage, gender, isJob, resolvedVersion, retry }
 }
