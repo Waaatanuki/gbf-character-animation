@@ -1,3 +1,4 @@
+import type { Manifest, ManifestEntry } from '../../types/manifest'
 import { hasAssetScript, loadAssetScript, loadImage, type AnimationRuntime } from './runtime'
 
 interface AssetGroup {
@@ -5,12 +6,8 @@ interface AssetGroup {
   imageIds: string[]
 }
 
-interface ManifestEntry {
-  npc: string[]
-  special: string[]
-}
+export type JobGender = 0 | 1
 
-type Manifest = Record<'characters' | 'skins' | 'enemies', Record<string, ManifestEntry>>
 let manifest: Promise<Manifest> | undefined
 
 const proxyBase = import.meta.env.DEV
@@ -30,7 +27,7 @@ function groupImages(imageIds: string[], variant?: string) {
   for (const image of imageIds) {
     const id = image.replace(/\.png$/i, '')
     if (!/^\w+$/.test(id)) continue
-    const scriptId = id.replace(/_[a-z]$/i, '')
+    const scriptId = id.replace(/_(?:[a-z]|head)$/i, '')
     const group = groups.get(scriptId) ?? new Set<string>()
     group.add(id)
     groups.set(scriptId, group)
@@ -52,7 +49,21 @@ async function fetchManifest(): Promise<Manifest> {
   return response.json()
 }
 
-async function loadEntry(id: string, signal: AbortSignal) {
+// 主角本体使用「职业_类型_性别_版本」，奥义使用「sp_编号_性别」。无性别的贴图由本体共用。
+function jobAssets(entry: ManifestEntry, gender: JobGender) {
+  const npc: string[] = []
+  const shared: string[] = []
+  for (const image of entry.npc) {
+    const match = image.match(/^\w+?_[a-z]+_([01])_\d+/i)
+    if (!match) shared.push(image)
+    else if (Number(match[1]) === gender) npc.push(image)
+  }
+  const special = entry.special.filter(image => image.match(/^sp_\d+_([01])(?:_|$)/)?.[1] === String(gender))
+  return { npc, special, shared }
+}
+
+export async function loadEntry(id: string, signal: AbortSignal) {
+  if (!/^\d+$/.test(id)) throw new Error('请输入纯数字的角色、皮肤、主角职业或敌人 ID')
   // 多次切换角色共用索引，单次加载取消不影响其他调用。
   manifest ??= fetchManifest().catch(error => {
     manifest = undefined
@@ -60,9 +71,10 @@ async function loadEntry(id: string, signal: AbortSignal) {
   })
   const data = await manifest
   signal.throwIfAborted()
-  const entry = data.enemies?.[id] ?? data.skins?.[id] ?? data.characters?.[id]
+  const job = data.job?.[id]
+  const entry = job ?? data.enemies?.[id] ?? data.skins?.[id] ?? data.characters?.[id]
   if (!entry) throw new Error(`未找到 ID ${id} 的资源索引`)
-  return entry
+  return { id, entry, isJob: !!job }
 }
 
 async function loadVersion(signal: AbortSignal) {
@@ -119,23 +131,26 @@ async function loadGroup(runtime: AnimationRuntime, group: AssetGroup, version: 
 
 export async function loadCharacter(
   runtime: AnimationRuntime,
-  id: string,
+  resource: Awaited<ReturnType<typeof loadEntry>>,
   signal: AbortSignal,
+  gender: JobGender,
   versionOverride?: string,
 ) {
-  if (!id) throw new Error('请输入角色、皮肤或敌人 ID')
+  const { id, entry, isJob } = resource
   if (versionOverride && !/^\d+$/.test(versionOverride)) throw new Error('版本号只能包含数字')
-  const [entry, version] = await Promise.all([loadEntry(id, signal), versionOverride || loadVersion(signal)])
-  const npc = await findAvailableGroup(entry.npc ?? [], version, signal)
+  const version = versionOverride || (await loadVersion(signal))
+  const assets = isJob ? jobAssets(entry, gender) : { ...entry, shared: [] }
+  const npc = await findAvailableGroup(assets.npc, version, signal)
   if (!npc) throw new Error(`未找到 ID ${id} 在版本 ${version} 下的本体动作资源，请检查版本号和代理配置`)
 
   signal.throwIfAborted()
   runtime.Game.version = Number(version) || version
+  npc.imageIds.push(...assets.shared)
   const ctor = await loadGroup(runtime, npc, version, signal)
 
   const variant = variantOf(npc.scriptId)
   async function loadSpecial() {
-    const special = await findAvailableGroup(entry.special ?? [], version, signal, variant)
+    const special = await findAvailableGroup(assets.special, version, signal, variant)
     if (!special) return
     const effectCtor = await loadGroup(runtime, special, version, signal)
     return {
@@ -143,9 +158,9 @@ export async function loadCharacter(
       ctor: effectCtor,
       key: special.scriptId,
       label: '奥义动画',
-      hideCharacter: !/^nsp_\d+_\d+$/i.test(special.scriptId),
+      hideCharacter: !/^(?:nsp|sp)_\d+_\d+$/i.test(special.scriptId),
     }
   }
 
-  return { scriptId: npc.scriptId, ctor, loadSpecial }
+  return { scriptId: npc.scriptId, ctor, loadSpecial, isJob }
 }

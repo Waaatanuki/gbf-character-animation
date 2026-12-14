@@ -43,9 +43,9 @@ export interface AnimationRuntime {
 }
 
 // 资源脚本通过全局 AMD 模块触发动作，回调只在当前舞台存活期间有效。
-let onSpecialMotion: (() => void) | undefined
+let onSpecialMotion: ((motion: string) => void) | undefined
 
-export function bindSpecialMotion(handler: () => void) {
+export function bindSpecialMotion(handler: (motion: string) => void) {
   onSpecialMotion = handler
   return () => {
     if (onSpecialMotion === handler) onSpecialMotion = undefined
@@ -66,7 +66,7 @@ function setupGlobals() {
     const extension = new Proxy<Record<string, (motion: string) => void>>(
       {
         mChangeMotion(motion) {
-          if (motion === 'mortal_A') onSpecialMotion?.()
+          if (/^mortal_[A-E]$/.test(motion)) onSpecialMotion?.(motion)
         },
       },
       { get: (target, key: string) => target[key] ?? (() => {}) },

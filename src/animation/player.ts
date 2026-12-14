@@ -12,7 +12,14 @@ export const motions = [
   { key: 'win', label: '胜利', type: 'motion' },
 ] as const
 
-type Motion = (typeof motions)[number]
+const jobMotions = [
+  { key: 'setup', label: '登场', type: 'motion' },
+  { key: 'summon', label: '召唤', type: 'motion' },
+  { key: 'damage', label: '受击', type: 'motion' },
+] as const
+const jobSpecial = { key: 'mortal_A', label: '奥义动作', type: 'motion' } as const
+
+type Motion = (typeof motions)[number] | (typeof jobMotions)[number] | typeof jobSpecial
 type Effect = { type: 'effect'; key: string; label: string; hideCharacter: boolean; ctor: ClipConstructor }
 export type Action = Motion | Effect
 
@@ -28,7 +35,7 @@ function isFinished(clip: MovieClip | undefined) {
 export function createPlayer(
   canvas: HTMLCanvasElement,
   runtime: AnimationRuntime,
-  character: { scriptId: string; ctor: ClipConstructor },
+  character: { scriptId: string; ctor: ClipConstructor; isJob: boolean },
 ) {
   const { scriptId, ctor: Character } = character
 
@@ -45,6 +52,14 @@ export function createPlayer(
   // 运行时默认把锚点跳转当作离开游戏，会清空所有舞台并停止 Ticker。
   window.removeEventListener('hashchange', stage)
   const root = child(npc, scriptId) ?? npc
+
+  const hasMotion = (key: string) => !!child(root, `${scriptId}_${key}`)
+  const combo = ['attack', 'double', 'triple']
+  const comboSequence = character.isJob ? combo.filter(hasMotion) : combo
+  const availableMotions = character.isJob
+    ? [...motions, ...jobMotions].filter(({ key }) => (key === 'combo' ? comboSequence.length > 0 : hasMotion(key)))
+    : motions
+  const fallbackSpecial = character.isJob && hasMotion(jobSpecial.key) ? jobSpecial : undefined
 
   let clip: MovieClip | undefined
   let effectClip: MovieClip | undefined
@@ -85,7 +100,7 @@ export function createPlayer(
     if (effectClip) stage.removeChild(effectClip)
     effectClip = undefined
     npc.visible = true
-    sequence = next.key === 'combo' ? ['attack', 'double', 'triple'] : [next.key]
+    sequence = next.key === 'combo' ? comboSequence : [next.key]
     index = 0
     startMotion(sequence[index])
   }
@@ -103,7 +118,9 @@ export function createPlayer(
   }
 
   // 先更新画布、推进动作，再通知录制方，确保最后一帧也能被采集。
-  const unbind = bindSpecialMotion(() => startMotion('mortal_A'))
+  const unbind = bindSpecialMotion(motion => {
+    if (hasMotion(motion)) startMotion(motion)
+  })
   try {
     stage.addChild(npc)
     stage.update()
@@ -132,7 +149,7 @@ export function createPlayer(
     stage.canvas = null
   }
 
-  return { canvas, scriptId, play, onFrame, dispose }
+  return { canvas, scriptId, availableMotions, fallbackSpecial, play, onFrame, dispose }
 }
 
 export type Player = ReturnType<typeof createPlayer>

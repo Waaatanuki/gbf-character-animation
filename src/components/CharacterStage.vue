@@ -5,9 +5,11 @@ import GifExportPanel from './GifExportPanel.vue'
 import StagePreview from './StagePreview.vue'
 
 const props = defineProps<{ characterId: string; version?: string }>()
-const emit = defineEmits<{ retry: [] }>()
 const canvas = useTemplateRef<HTMLCanvasElement>('canvas')
-const { player, actions, selected, select, status, errorMessage } = useCharacterStage(canvas, props)
+const { player, actions, selected, select, status, errorMessage, gender, isJob, retry } = useCharacterStage(
+  canvas,
+  props,
+)
 const isExportingGif = shallowRef(false)
 const motionIcons = {
   wait: 'i-lucide-person-standing',
@@ -16,6 +18,10 @@ const motionIcons = {
   ability: 'i-lucide-wand-sparkles',
   down: 'i-lucide-bed',
   win: 'i-lucide-trophy',
+  setup: 'i-lucide-log-in',
+  summon: 'i-lucide-orbit',
+  damage: 'i-lucide-shield',
+  mortal_A: 'i-lucide-sparkles',
 }
 </script>
 
@@ -25,22 +31,37 @@ const motionIcons = {
       :status="status"
       :error-message="errorMessage"
       :action="selected.label"
-      :character-motion="!!player?.scriptId.startsWith('npc_') && selected.type === 'motion'"
-      @retry="emit('retry')"
+      :character-motion="(isJob || !!player?.scriptId.startsWith('npc_')) && selected.type === 'motion'"
+      @retry="retry"
     >
       <canvas ref="canvas" aria-label="动作预览" class="block h-full w-full" />
     </StagePreview>
 
     <div class="controls">
       <section aria-labelledby="action-title">
-        <h2 id="action-title" class="panel-title">选择动作</h2>
-        <div class="motions grid grid-cols-3 gap-2.5">
+        <div class="mb-4 flex items-center justify-between">
+          <h2 id="action-title" class="text-lg font-600 leading-tight tracking-tight">选择动作</h2>
+          <div v-if="isJob" role="radiogroup" aria-label="主角性别" class="gender">
+            <label v-for="(label, index) in ['男主角', '女主角']" :key="label">
+              <input
+                v-model="gender"
+                class="sr-only"
+                type="radio"
+                name="gender"
+                :value="index"
+                :disabled="isExportingGif"
+              />
+              <span>{{ label }}</span>
+            </label>
+          </div>
+        </div>
+        <div class="motions grid grid-cols-3 gap-2.5" :class="{ job: isJob }">
           <button
             v-for="item in actions"
             :key="item.key"
             type="button"
             class="motion"
-            :class="{ effect: item.type === 'effect' }"
+            :class="{ effect: item.type === 'effect' || item.key === 'mortal_A' }"
             :aria-pressed="!!player && selected.key === item.key"
             :disabled="!player || isExportingGif"
             @click="select(item)"
@@ -55,7 +76,12 @@ const motionIcons = {
         </div>
       </section>
 
-      <GifExportPanel :character-id="characterId" :player="player" :action="selected" @busy="isExportingGif = $event" />
+      <GifExportPanel
+        :character-id="isJob ? characterId + (gender === 0 ? '_male' : '_female') : characterId"
+        :player="player"
+        :action="selected"
+        @busy="isExportingGif = $event"
+      />
     </div>
   </div>
 </template>
@@ -80,6 +106,36 @@ const motionIcons = {
   border-bottom: 1px solid var(--line);
 }
 
+.gender {
+  display: flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--surface-soft);
+  font-size: 14px;
+}
+
+.gender span {
+  display: block;
+  padding: 7px 12px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.gender input:checked + span {
+  background: var(--surface);
+  color: var(--accent-strong);
+  box-shadow: 0 1px 5px #0002;
+}
+
+.gender input:focus-visible + span {
+  outline: 2px solid var(--focus);
+}
+
+.gender input:disabled + span {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 /* 为异步加载的奥义预留一行，避免画布和导出按钮跳动。 */
 .motions {
   min-height: 200px;
@@ -97,6 +153,21 @@ const motionIcons = {
   border-radius: 10px;
   font-size: 14px;
   font-weight: 500;
+}
+
+.motions.job {
+  min-height: 206px;
+  grid-template-rows: repeat(3, 1fr);
+}
+
+.job .motion {
+  flex-direction: row;
+  min-height: 44px;
+}
+
+.job .motion span {
+  width: 17px;
+  height: 17px;
 }
 
 .motion.effect {

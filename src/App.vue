@@ -43,7 +43,7 @@ function loadResources() {
   <main class="workspace">
     <form class="loader-form" @submit.prevent="loadResources">
       <label class="grid min-w-0 gap-2" for="character-id-input">
-        <span>角色、皮肤或敌人 ID</span>
+        <span>角色、皮肤<span class="hidden sm:inline">、主角职业</span>或敌人 ID</span>
         <span class="field">
           <span class="i-lucide-hash" aria-hidden="true" />
           <input
@@ -52,7 +52,7 @@ function loadResources() {
             type="text"
             inputmode="numeric"
             required
-            placeholder="例如 3040638000"
+            placeholder="例如 310901"
           />
         </span>
       </label>
@@ -77,7 +77,7 @@ function loadResources() {
       </button>
     </form>
 
-    <CharacterStage :key="characterStageKey" v-bind="activeRequest" @retry="characterStageKey++" />
+    <CharacterStage :key="characterStageKey" v-bind="activeRequest" />
   </main>
 
   <footer class="workspace py-6 text-center text-xs text-muted">Powered by Waaatanuki</footer>
