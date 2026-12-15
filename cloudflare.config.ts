@@ -2,7 +2,7 @@ import { bindings, defineConfig } from 'cf/config'
 
 export default defineConfig({
   worker: {
-    name: 'gbf-character-animation-proxy',
+    name: 'gbf-character-animation',
     entrypoint: './server/index.ts',
     compatibilityDate: '2026-04-24',
     workersDev: true,

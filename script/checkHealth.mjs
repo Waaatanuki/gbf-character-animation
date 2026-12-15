@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 
-const base = process.env.SITE_URL || 'https://gbf-character-animation-proxy.watanukipublic.workers.dev'
+const base = process.env.SITE_URL || 'https://gbf-character-animation.watanukipublic.workers.dev'
 
 async function check(path, type) {
   const url = new URL(path, base)

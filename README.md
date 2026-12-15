@@ -2,7 +2,7 @@
 
 基于 Vue 3、TypeScript 和 Vite+ 的 GBF 角色、皮肤与敌人动作预览和 GIF 导出工具。
 
-[在线预览](https://gbf-character-animation-proxy.watanukipublic.workers.dev/)
+[在线预览](https://gbf-character-animation.watanukipublic.workers.dev/)
 
 ## 开发
 
@@ -109,7 +109,7 @@ pnpm download:resource "/absolute/path/example.json" --dir resource/downloads/cu
 
 使用 `@cloudflare/vite-plugin` 2.x 和 Vite+ 构建静态页面与 Worker。`pnpm check` 会先运行 `cf workers types`，确保干净环境也能使用 `.cloudflare/types/` 下的类型。部署时 `cf deploy --prebuilt` 直接上传本次构建的 `.cloudflare/output/`。两个目录均由工具生成，无需提交。
 
-推送到 `main` 后，Workers Builds 自动构建并发布到 `gbf-character-animation-proxy`。其他分支不启用预览部署。仓库关联和构建参数可在 Cloudflare 后台的 **Settings → Build** 中查看。
+推送到 `main` 后，Workers Builds 自动构建并发布到 `gbf-character-animation`。其他分支不启用预览部署。仓库关联和构建参数可在 Cloudflare 后台的 **Settings → Build** 中查看。
 
 | 配置项   | 值                                   |
 | -------- | ------------------------------------ |
