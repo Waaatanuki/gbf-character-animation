@@ -7,7 +7,6 @@
     "dev": "vp dev",
     "build": "vp build",
     "preview": "vp preview",
-    "health": "node script/checkHealth.mjs",
     "check": "cf workers types && vp check && vue-tsc --build",
     "lint": "cf workers types && vp lint",
     "fmt": "vp fmt",

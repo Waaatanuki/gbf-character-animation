@@ -46,7 +46,6 @@ async function route(request: Request, env: Env) {
   if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method Not Allowed', { status: 405 })
 
   const { pathname, searchParams } = new URL(request.url)
-  if (pathname === '/health') return json({ ok: true })
   if (pathname === '/version') return handleVersion(env)
 
   const script = pathname.match(/^\/js\/cjs\/(\w+\.js)$/i)
@@ -67,12 +66,7 @@ async function route(request: Request, env: Env) {
   return json(
     {
       error: 'Not Found',
-      routes: [
-        'GET /health',
-        'GET /version',
-        'GET /js/cjs/:scriptId.js?version=<gbfVersion>',
-        'GET /img/cjs/:imageId.png',
-      ],
+      routes: ['GET /version', 'GET /js/cjs/:scriptId.js?version=<gbfVersion>', 'GET /img/cjs/:imageId.png'],
     },
     404,
   )

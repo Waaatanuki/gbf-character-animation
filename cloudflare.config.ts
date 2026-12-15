@@ -7,7 +7,7 @@ export default defineConfig({
     compatibilityDate: '2026-04-24',
     workersDev: true,
     assets: {
-      runWorkerFirst: ['/health', '/version', '/js/cjs/*', '/img/cjs/*'],
+      runWorkerFirst: ['/version', '/js/cjs/*', '/img/cjs/*'],
     },
     observability: { enabled: true },
     env: {

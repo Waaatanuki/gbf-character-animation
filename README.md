@@ -16,23 +16,22 @@ pnpm dev
 
 仓库已经包含资源索引。只有更新索引时才需要执行 `pnpm fetch:resource`。
 
-| 命令           | 用途                                                             |
-| -------------- | ---------------------------------------------------------------- |
-| `pnpm dev`     | 启动 Vite+ 开发服务器和本地 Worker                               |
-| `pnpm check`   | 生成 Worker 类型，运行 `vp check` 和 `vue-tsc --build`           |
-| `pnpm lint`    | 运行 Oxlint 和 TypeScript 检查                                   |
-| `pnpm fmt`     | 用 Oxfmt 格式化源码                                              |
-| `pnpm build`   | 构建生产文件到 `.cloudflare/output/`                             |
-| `pnpm preview` | 在本地预览构建后的静态页面和 Worker                              |
-| `pnpm health`  | 检查线上首页、索引哈希和 `/health`，可用 `SITE_URL` 指定其他站点 |
+| 命令           | 用途                                                   |
+| -------------- | ------------------------------------------------------ |
+| `pnpm dev`     | 启动 Vite+ 开发服务器和本地 Worker                     |
+| `pnpm check`   | 生成 Worker 类型，运行 `vp check` 和 `vue-tsc --build` |
+| `pnpm lint`    | 运行 Oxlint 和 TypeScript 检查                         |
+| `pnpm fmt`     | 用 Oxfmt 格式化源码                                    |
+| `pnpm build`   | 构建生产文件到 `.cloudflare/output/`                   |
+| `pnpm preview` | 在本地预览构建后的静态页面和 Worker                    |
 
 ## 代码结构
 
 - `src/components/` 负责舞台、导出面板和主题选择器。
 - `src/animation/` 管理资源解析、CreateJS 加载、播放和舞台销毁。
 - `src/gif/` 负责画质配置、帧采集、裁剪和编码。点击导出后才加载编码器。
-- `server/index.ts` 处理版本、脚本、贴图和健康检查请求。开发、预览和生产环境共用该入口。
-- `script/` 包含索引更新、资源下载和站点检查脚本。索引更新与 Worker 复用 `server/upstream.ts`。
+- `server/index.ts` 处理版本、脚本和贴图请求。开发、预览和生产环境共用该入口。
+- `script/` 包含索引更新和资源下载脚本。索引更新与 Worker 复用 `server/upstream.ts`。
 - `vite.config.ts` 集中配置开发服务器、Vue、UnoCSS、代码检查与格式化。Vite+、Vite 和 Vitest 的匹配版本在 `pnpm-workspace.yaml` 中维护。
 
 ## 运行时资源
@@ -102,7 +101,7 @@ pnpm download:resource "/absolute/path/example.json" --dir resource/downloads/cu
 - 缺少分类、字段格式异常、单类条数比上次减少超过 10% 或默认角色任一性别的本体贴图不完整时，脚本停止更新。先核查上游格式和变更原因，再调整字段映射或校验规则。
 - 索引未变化时两个文件均保持原样。校验通过且有变化时，先写临时文件再替换。手动更新时请将两个文件一起提交。
 
-[同步工作流](.github/workflows/sync-resource.yml) 每天北京时间 04:00 计划运行，也可在 Actions 中选择 `Sync GBFAL resources` 并在 `main` 手动触发。同步作业需要有权向 `main` 推送。只有索引变化才会自动提交，后续构建由 Cloudflare 的 GitHub 集成触发。另一个独立作业每天检查网站首页、核对线上资源索引与元数据的 SHA-256，并访问 `/health`。游戏维护可能导致 `/version` 暂时不可用，因此站点检查不依赖该接口。
+[同步工作流](.github/workflows/sync-resource.yml) 每天北京时间 04:00 计划运行，也可在 Actions 中选择 `Sync GBFAL resources` 并在 `main` 手动触发。同步作业需要有权向 `main` 推送。只有索引变化才会自动提交，后续构建由 Cloudflare 的 GitHub 集成触发。
 
 ## Workers Builds 自动部署
 
@@ -125,6 +124,4 @@ pnpm download:resource "/absolute/path/example.json" --dir resource/downloads/cu
 ```bash
 pnpm build
 pnpm preview
-# 在另一终端按实际预览地址检查
-SITE_URL=http://localhost:4173 pnpm health
 ```
