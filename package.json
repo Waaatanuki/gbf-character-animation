@@ -7,7 +7,6 @@
     "dev": "vp dev",
     "build": "vp build",
     "preview": "vp preview",
-    "deploy": "pnpm check && pnpm build && cf deploy --prebuilt && pnpm health",
     "health": "node script/checkHealth.mjs",
     "check": "cf workers types && vp check && vue-tsc --build",
     "lint": "cf workers types && vp lint",

@@ -6,7 +6,7 @@
 
 ## 开发
 
-推荐使用 `.nvmrc` 中的 Node.js 24.22.1。项目使用 pnpm 12.11.2，Vite+ 随项目安装，无需全局安装 `vp`。
+推荐使用 `.nvmrc` 指定的 Node.js 版本。项目使用 pnpm 12.11.2，Vite+ 随项目安装，无需全局安装 `vp`。本地开发、检查和构建均无需登录 Cloudflare。
 
 ```bash
 nvm use # 已安装对应版本的 nvm 用户执行
@@ -16,16 +16,15 @@ pnpm dev
 
 仓库已经包含资源索引。只有更新索引时才需要执行 `pnpm fetch:resource`。
 
-| 命令              | 用途                                                                 |
-| ----------------- | -------------------------------------------------------------------- |
-| `pnpm dev`        | 启动 Vite+ 开发服务器和本地 Worker                                   |
-| `pnpm check`      | 生成 Worker 类型，运行 `vp check` 和 `vue-tsc --build`               |
-| `pnpm lint`       | 运行 Oxlint 和 TypeScript 检查                                       |
-| `pnpm fmt`        | 用 Oxfmt 格式化源码                                                  |
-| `pnpm build`      | 构建生产文件到 `.cloudflare/output/`                                 |
-| `pnpm preview`    | 在本地预览构建后的静态页面和 Worker                                  |
-| `pnpm health`     | 检查线上首页、索引哈希和 `/health`，可用 `SITE_URL` 指定其他站点     |
-| `pnpm run deploy` | 本地手动检查、构建、部署和验证，需要先执行 `pnpm exec cf auth login` |
+| 命令           | 用途                                                             |
+| -------------- | ---------------------------------------------------------------- |
+| `pnpm dev`     | 启动 Vite+ 开发服务器和本地 Worker                               |
+| `pnpm check`   | 生成 Worker 类型，运行 `vp check` 和 `vue-tsc --build`           |
+| `pnpm lint`    | 运行 Oxlint 和 TypeScript 检查                                   |
+| `pnpm fmt`     | 用 Oxfmt 格式化源码                                              |
+| `pnpm build`   | 构建生产文件到 `.cloudflare/output/`                             |
+| `pnpm preview` | 在本地预览构建后的静态页面和 Worker                              |
+| `pnpm health`  | 检查线上首页、索引哈希和 `/health`，可用 `SITE_URL` 指定其他站点 |
 
 ## 代码结构
 
@@ -105,11 +104,9 @@ pnpm download:resource "/absolute/path/example.json" --dir resource/downloads/cu
 
 [同步工作流](.github/workflows/sync-resource.yml) 每天北京时间 04:00 计划运行，也可在 Actions 中选择 `Sync GBFAL resources` 并在 `main` 手动触发。同步作业需要有权向 `main` 推送。只有索引变化才会自动提交，后续构建由 Cloudflare 的 GitHub 集成触发。另一个独立作业每天检查网站首页、核对线上资源索引与元数据的 SHA-256，并访问 `/health`。游戏维护可能导致 `/version` 暂时不可用，因此站点检查不依赖该接口。
 
-## Workers Static Assets 部署
+## Workers Builds 自动部署
 
-使用 `@cloudflare/vite-plugin` 2.x 和 Vite+ 构建静态页面与 Worker。`pnpm check` 会先运行 `cf workers types`，确保干净环境也能使用 `.cloudflare/types/` 下的类型。部署时 `cf deploy --prebuilt` 直接上传本次构建的 `.cloudflare/output/`。两个目录均由工具生成，无需提交。
-
-推送到 `main` 后，Workers Builds 自动构建并发布到 `gbf-character-animation`。其他分支不启用预览部署。仓库关联和构建参数可在 Cloudflare 后台的 **Settings → Build** 中查看。
+推送到 `main` 后，Cloudflare Workers Builds 自动检查、构建并发布到 `gbf-character-animation`。部署凭据由 Cloudflare 管理，其他分支不启用预览部署。可在 Cloudflare 后台的 **Settings → Build** 中查看以下配置。
 
 | 配置项   | 值                                   |
 | -------- | ------------------------------------ |
@@ -118,6 +115,8 @@ pnpm download:resource "/absolute/path/example.json" --dir resource/downloads/cu
 | 根目录   | `/`                                  |
 | 构建命令 | `pnpm check && pnpm build`           |
 | 部署命令 | `pnpm exec cf deploy --prebuilt`     |
+
+`pnpm check` 使用 `cf workers types` 生成 Worker 类型。`pnpm build` 使用 `@cloudflare/vite-plugin` 2.x 和 Vite+ 构建静态页面与 Worker。生成的 `.cloudflare/types/` 和 `.cloudflare/output/` 无需提交。
 
 正式环境使用根目录的 `cloudflare.config.ts`。默认版本接口缓存 5 分钟，带版本号的脚本缓存 30 天，图片缓存 1 天。资源 404 缓存 60 秒，5xx 不缓存。保留跨域响应头以兼容旧页面。
 
