@@ -4,40 +4,44 @@
 
 ## 开发
 
-推荐 Node.js 22.18 以上的 22.x 或 24.11 以上的 24.x。项目使用 pnpm 12.11.2，Vite+ 随项目安装，无需全局安装 `vp`。
+推荐使用 `.nvmrc` 中的 Node.js 24.22.1。项目使用 pnpm 12.11.2，Vite+ 随项目安装，无需全局安装 `vp`。
 
 ```bash
+nvm use # 已安装对应版本的 nvm 用户执行
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
 仓库已经包含资源索引。只有更新索引时才需要执行 `pnpm fetch:resource`。
 
-| 命令           | 用途                                                                |
-| -------------- | ------------------------------------------------------------------- |
-| `pnpm dev`     | 启动 Vite+ 开发服务器和本地代理                                     |
-| `pnpm check`   | 运行 `vp check` 和 `vue-tsc --build`，检查格式、代码和 Vue 模板类型 |
-| `pnpm lint`    | 运行 Oxlint 和 TypeScript 检查                                      |
-| `pnpm fmt`     | 用 Oxfmt 格式化源码                                                 |
-| `pnpm build`   | 构建生产文件到 `dist/`                                              |
-| `pnpm preview` | 在本地预览生产构建，使用构建时配置的代理                            |
+| 命令              | 用途                                                                 |
+| ----------------- | -------------------------------------------------------------------- |
+| `pnpm dev`        | 启动 Vite+ 开发服务器和本地 Worker                                   |
+| `pnpm check`      | 生成 Worker 类型，运行 `vp check` 和 `vue-tsc --build`               |
+| `pnpm lint`       | 运行 Oxlint 和 TypeScript 检查                                       |
+| `pnpm fmt`        | 用 Oxfmt 格式化源码                                                  |
+| `pnpm build`      | 构建生产文件到 `.cloudflare/output/`                                 |
+| `pnpm preview`    | 在本地预览构建后的静态页面和 Worker                                  |
+| `pnpm health`     | 检查线上首页和 `/health`，可用 `SITE_URL` 指定其他站点               |
+| `pnpm run deploy` | 本地手动检查、构建、部署和验证，需要先执行 `pnpm exec cf auth login` |
 
 ## 代码结构
 
 - `src/components/` 负责舞台、导出面板和主题选择器。
 - `src/animation/` 管理资源解析、CreateJS 加载、播放和舞台销毁。
 - `src/gif/` 负责画质配置、帧采集、裁剪和编码。点击导出后才加载编码器。
-- `script/` 包含本地开发代理和索引更新脚本。它们与 Worker 复用 `worker/src/upstream.ts` 中的版本解析和请求重试逻辑。
+- `server/index.ts` 处理版本、脚本、贴图和健康检查请求。开发、预览和生产环境共用该入口。
+- `script/` 包含索引更新、资源下载和站点检查脚本。索引更新与 Worker 复用 `server/upstream.ts`。
 - `vite.config.ts` 集中配置开发服务器、Vue、UnoCSS、代码检查与格式化。Vite+、Vite 和 Vitest 的匹配版本在 `pnpm-workspace.yaml` 中维护。
 
 ## 运行时资源
 
-角色脚本与图片在生产环境通过 Cloudflare Worker 代理按需加载；本地开发时由 Vite dev server 的 Node 中间件直接代理上游资源。
+静态页面和资源代理由同一个 Cloudflare Worker 提供。浏览器使用根路径请求资源，无需指定代理域名或部署子路径。
 
 - 运行时索引使用 `public/data.json`。
 - [主角皮肤 310901 的资源清单](resource/310901.json) 保存了 GBFAL 的 14 个职业字段、关联编号和两个性别的本体动作名称，供查阅。清单不含游戏图片或脚本，也不参与运行时加载。
 - CreateJS 运行时位于 `public/js/runtime/createjs.js`。
-- 前端可通过 `VITE_GBF_PROXY_BASE` 指向独立 Worker 域名；本地开发时会强制走当前 Vite 源站的同源 Node 代理，不依赖这个变量。
+- `/js/cjs/*` 和 `/img/cjs/*` 由 Worker 从 GBF CDN 按需加载。静态文件由 Workers Static Assets 提供。
 
 ## 资源加载规则
 
@@ -97,27 +101,29 @@ pnpm download:resource "/absolute/path/example.json" --dir resource/downloads/cu
 - 缺少分类、字段格式异常、单类条数比上次减少超过 10% 或默认角色任一性别的本体贴图不完整时，脚本停止更新。先核查上游格式和变更原因，再调整字段映射或校验规则。
 - 索引未变化时两个文件均保持原样。校验通过且有变化时，先写临时文件再替换。手动更新时请将两个文件一起提交。
 
-[同步工作流](.github/workflows/sync-resource.yml) 每天北京时间 04:00 计划运行，也可在 Actions 中选择 `Sync GBFAL resources` 并在 `main` 手动触发。同步作业需要有权向 `main` 推送。只有索引变化才会自动提交，并将新提交的 SHA 传给可复用的 Pages 工作流。同时独立检查 Worker 的 `/health`，即使索引没变也会检查。
+[同步工作流](.github/workflows/sync-resource.yml) 每天北京时间 04:00 计划运行，也可在 Actions 中选择 `Sync GBFAL resources` 并在 `main` 手动触发。同步作业需要有权向 `main` 推送。只有索引变化才会自动提交，后续构建由 Cloudflare 的 GitHub 集成触发。另一个独立作业每天检查网站首页和 `/health`。
 
-## Cloudflare Worker 代理
+## Workers Static Assets 部署
 
-- 仓库内附带了一套可独立部署的 Cloudflare Worker 代理，目录在 [worker/README.md](worker/README.md)。
-- 它提供 `version`、`js/cjs`、`img/cjs` 三类只读代理接口，用来解决浏览器直接请求 GBF 资源时的跨域问题。
-- 部署与调试命令都在该目录自己的 `package.json` 中，不会污染当前 Vite 应用依赖。
+使用 `@cloudflare/vite-plugin` 2.x 和 Vite+ 构建静态页面与 Worker。`pnpm check` 会先运行 `cf workers types`，确保干净环境也能使用 `.cloudflare/types/` 下的类型。部署时 `cf deploy --prebuilt` 直接上传本次构建的 `.cloudflare/output/`。两个目录均由工具生成，无需提交。
 
-## 环境变量
+在 Cloudflare 后台选择已有的 `gbf-character-animation-proxy`，打开 **Settings → Build** 关联 GitHub 仓库。Workers Builds 的 Git 关联和构建参数由 Cloudflare 保存。
+
+| 配置项   | 值                                   |
+| -------- | ------------------------------------ |
+| 仓库     | `Waaatanuki/gbf-character-animation` |
+| 生产分支 | `main`                               |
+| 根目录   | `/`                                  |
+| 构建命令 | `pnpm check && pnpm build`           |
+| 部署命令 | `pnpm exec cf deploy --prebuilt`     |
+
+正式环境使用根目录的 `cloudflare.config.ts`。默认版本接口缓存 5 分钟，带版本号的脚本缓存 30 天，图片缓存 1 天。资源 404 缓存 60 秒，5xx 不缓存。保留跨域响应头以兼容旧页面。
+
+本地调试可以将 `.dev.vars.example` 复制为 `.dev.vars` 覆盖配置。可通过 `ALLOWED_ORIGINS` 配置允许跨域访问的来源，通过 `GAME_HOME_URL`、`ASSET_BASE_URL`、`IMAGE_BASE_URL` 指定上游地址。没有本地配置时也能直接开发。
 
 ```bash
-VITE_GBF_PROXY_BASE=http://127.0.0.1:8787
+pnpm build
+pnpm preview
+# 在另一终端按实际预览地址检查
+SITE_URL=http://localhost:4173 pnpm health
 ```
-
-- 本地开发时不需要再启动 `wrangler dev`；Vite 会在当前源站下直接代理这些接口。
-- 如果线上把 Worker 绑到了和页面同源的路由，这个变量可以留空。
-
-## GitHub Pages
-
-- 仓库内置了 [deploy-pages.yml](.github/workflows/deploy-pages.yml)，每次 push 到 `main` 都会自动构建并发布到 GitHub Pages。
-- Workflow 先运行 `pnpm check`，再用以下环境变量构建站点。
-  - `VITE_APP_BASE=/gbf-character-animation/`
-  - `VITE_GBF_PROXY_BASE=https://gbf-character-animation-proxy.watanukipublic.workers.dev`
-- 第一次启用前，去 GitHub 仓库设置里把 Pages Source 切到 `GitHub Actions`。

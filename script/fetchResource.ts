@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { ResourceMeta } from '../types/manifest'
-import { fetchGameVersion, withRetry } from '../worker/src/upstream'
+import { fetchGameVersion, withRetry } from '../server/upstream'
 import { normalizePayload } from './resource/normalize'
 import { validateManifest } from './resource/validate'
 

@@ -6,12 +6,8 @@ export type JobGender = 0 | 1
 export const defaultVersion = '1796353100'
 let manifest: Promise<Manifest> | undefined
 
-const proxyBase = import.meta.env.DEV
-  ? ''
-  : ((import.meta.env.VITE_GBF_PROXY_BASE as string | undefined)?.trim().replace(/\/$/, '') ?? '')
-
 function scriptUrl(scriptId: string, version: string) {
-  return `${proxyBase}/js/cjs/${scriptId}.js?version=${version}`
+  return `/js/cjs/${scriptId}.js?version=${version}`
 }
 
 function variantOf(scriptId: string) {
@@ -19,7 +15,7 @@ function variantOf(scriptId: string) {
 }
 
 async function fetchManifest(): Promise<Manifest> {
-  const url = `${import.meta.env.BASE_URL}data.json?v=${__RESOURCE_META__.hash}`
+  const url = `/data.json?v=${__RESOURCE_META__.hash}`
   const response = await fetch(url, { signal: AbortSignal.timeout(15000) })
   if (!response.ok) throw new Error('资源索引加载失败')
   return response.json()
@@ -46,7 +42,7 @@ export async function loadEntry(id: string, signal: AbortSignal, gender: JobGend
 
 async function loadVersion(signal: AbortSignal) {
   try {
-    const response = await fetch(`${proxyBase}/version`, {
+    const response = await fetch('/version', {
       signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
     })
     if (response.ok) {
@@ -70,7 +66,7 @@ async function probeScript(url: string, signal: AbortSignal) {
   } catch {
     if (signal.reason?.name === 'TimeoutError') throw new Error('资源代理请求超时，请检查网络或稍后重试')
     signal.throwIfAborted()
-    throw new Error(`无法连接资源代理 ${proxyBase || location.origin}，请检查网络、代理部署和跨域配置`)
+    throw new Error(`无法连接资源代理 ${location.origin}，请检查网络、代理部署和跨域配置`)
   }
   if (response.headers.get('content-type')?.includes('text/html') && !response.headers.has('x-proxy-upstream'))
     throw new Error(`资源代理返回了网页（HTTP ${response.status}），请检查代理地址和路由配置`)
@@ -125,7 +121,7 @@ export async function loadCharacter(
     const imageIds = groups[scriptId].map(suffix => scriptId + suffix).concat(extra)
     const url = scriptUrl(scriptId, version)
     const [images, ctor] = await Promise.all([
-      Promise.all(imageIds.map(key => loadImage(`${proxyBase}/img/cjs/${key}.png`, signal))),
+      Promise.all(imageIds.map(key => loadImage(`/img/cjs/${key}.png`, signal))),
       loadAssetScript(runtime, scriptId, url),
     ]).catch(async error => {
       signal.throwIfAborted()

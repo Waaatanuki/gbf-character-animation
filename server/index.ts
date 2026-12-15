@@ -2,18 +2,15 @@ import { defaultAssetBaseUrl, defaultImageBaseUrl, fetchGameVersion, withRetry }
 
 const notFoundTtl = 60
 
-interface Env {
+interface Env extends Cloudflare.Env {
   ALLOWED_ORIGINS?: string
-  VERSION_TTL_SECONDS?: string
-  SCRIPT_TTL_SECONDS?: string
-  IMAGE_TTL_SECONDS?: string
   GAME_HOME_URL?: string
   ASSET_BASE_URL?: string
   IMAGE_BASE_URL?: string
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request, env) {
     const response = await route(request, env)
     const headers = new Headers(response.headers)
     const origin = request.headers.get('Origin')
@@ -33,7 +30,7 @@ export default {
       headers,
     })
   },
-}
+} satisfies ExportedHandler<Env>
 
 async function route(request: Request, env: Env) {
   if (request.method === 'OPTIONS') {

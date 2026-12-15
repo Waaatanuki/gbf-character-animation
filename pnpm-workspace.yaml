@@ -6,3 +6,8 @@ catalog:
 overrides:
   vite@*: 'catalog:'
   vitest@*: 'catalog:'
+
+allowBuilds:
+  esbuild: true
+  sharp: true
+  workerd: true

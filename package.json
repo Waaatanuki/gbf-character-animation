@@ -7,8 +7,10 @@
     "dev": "vp dev",
     "build": "vp build",
     "preview": "vp preview",
-    "check": "vp check && vue-tsc --build",
-    "lint": "vp lint",
+    "deploy": "pnpm check && pnpm build && cf deploy --prebuilt && pnpm health",
+    "health": "node script/checkHealth.mjs",
+    "check": "cf workers types && vp check && vue-tsc --build",
+    "lint": "cf workers types && vp lint",
     "fmt": "vp fmt",
     "fetch:resource": "vpx script/fetchResource.ts",
     "download:resource": "vpx script/downloadResource.ts",
@@ -19,17 +21,22 @@
     "vue": "^3.5.33"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.3",
     "@iconify-json/lucide": "^1.2.166",
     "@iconify-json/simple-icons": "^1.2.107",
-    "@types/node": "^22",
+    "@types/node": "^24",
     "@unocss/reset": "^66.6.8",
     "@vitejs/plugin-vue": "^6.0.6",
     "@vue/tsconfig": "^0.9.1",
+    "cf": "^1.1.0",
     "typescript": "~6.0.3",
     "unocss": "^66.6.8",
     "vite": "catalog:",
     "vite-plus": "catalog:",
     "vue-tsc": "^3.4.1"
+  },
+  "engines": {
+    "node": "^22.23.0 || ^24.22.0 || ^26.12.0"
   },
   "packageManager": "pnpm@12.11.2"
 }

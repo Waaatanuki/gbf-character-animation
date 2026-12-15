@@ -145,7 +145,7 @@ export function loadAssetScript(runtime: AnimationRuntime, id: string, src: stri
 
 export async function loadRuntime() {
   const runtime = setupGlobals()
-  runtimeReady ??= loadScript(`${import.meta.env.BASE_URL}js/runtime/createjs.js`)
+  runtimeReady ??= loadScript('/js/runtime/createjs.js')
   try {
     await runtimeReady
     if (!runtime.createjs?.Ticker) throw new Error('CreateJS 运行时不可用')

@@ -2,7 +2,7 @@
   "references": [
     { "path": "./tsconfig.app.json" },
     { "path": "./tsconfig.node.json" },
-    { "path": "./worker/tsconfig.json" }
+    { "path": "./tsconfig.worker.json" }
   ],
   "files": []
 }
