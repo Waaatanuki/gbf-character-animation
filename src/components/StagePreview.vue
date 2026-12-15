@@ -66,9 +66,9 @@ async function toggleFullscreen() {
     </div>
     <template v-else>
       <div class="tools">
-        <span class="glass flex items-center gap-2 px-3 text-[13px]" role="status">
-          <span class="h-2 w-2 rounded-full bg-[#4cd964]" aria-hidden="true" />
-          {{ action }}
+        <span class="glass min-w-0 flex items-center gap-2 px-3 text-[13px]" role="status">
+          <span class="h-2 w-2 shrink-0 rounded-full bg-[#4cd964]" aria-hidden="true" />
+          <span class="truncate" :title="action">{{ action }}</span>
         </span>
         <button
           v-if="fullscreenSupported"
@@ -184,6 +184,7 @@ async function toggleFullscreen() {
 }
 
 .icon-button {
+  flex-shrink: 0;
   display: grid;
   place-items: center;
   border-radius: 50%;

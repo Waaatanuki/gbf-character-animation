@@ -90,8 +90,8 @@ async function exportSelectedGif() {
       </button>
     </div>
     <button v-else type="button" class="apple-cta w-full" :disabled="!player" @click="exportSelectedGif">
-      <span class="i-lucide-download" aria-hidden="true" />
-      导出 {{ action.label }} GIF
+      <span class="i-lucide-download shrink-0" aria-hidden="true" />
+      <span class="truncate">导出 {{ action.label }} GIF</span>
     </button>
     <p v-if="exportErrorMessage" role="alert" class="mt-4 text-sm text-[var(--error)]">
       {{ exportErrorMessage }}

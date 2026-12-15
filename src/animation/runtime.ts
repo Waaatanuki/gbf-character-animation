@@ -68,7 +68,7 @@ function setupGlobals() {
     const extension = new Proxy<Record<string, (motion: string) => void>>(
       {
         mChangeMotion(motion) {
-          if (/^mortal_[A-E]$/.test(motion)) onSpecialMotion?.(motion)
+          if (typeof motion === 'string' && motion.startsWith('mortal_')) onSpecialMotion?.(motion)
         },
       },
       { get: (target, key: string) => target[key] ?? (() => {}) },

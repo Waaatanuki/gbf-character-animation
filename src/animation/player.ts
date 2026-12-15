@@ -34,7 +34,12 @@ export function createPlayer(
   npc.x = stageSize * 0.5
   npc.y = stageSize * 0.8
   const root = child(npc, scriptId) ?? npc
-  const { motions: availableMotions, fallbackSpecial, hasMotion } = resolveMotions(character.kind, root, scriptId)
+  const {
+    motions: availableMotions,
+    moreMotions,
+    fallbackSpecial,
+    hasMotion,
+  } = resolveMotions(character.kind, root, scriptId)
   const stage = new Stage(canvas)
   // 运行时默认把锚点跳转当作离开游戏，会清空所有舞台并停止 Ticker。
   window.removeEventListener('hashchange', stage)
@@ -128,7 +133,7 @@ export function createPlayer(
     stage.canvas = null
   }
 
-  return { canvas, kind: character.kind, availableMotions, fallbackSpecial, play, onFrame, dispose }
+  return { canvas, kind: character.kind, availableMotions, moreMotions, fallbackSpecial, play, onFrame, dispose }
 }
 
 export type Player = ReturnType<typeof createPlayer>

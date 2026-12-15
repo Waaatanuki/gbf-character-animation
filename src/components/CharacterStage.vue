@@ -2,27 +2,26 @@
 import { shallowRef, useTemplateRef } from 'vue'
 import { useCharacterStage } from '../animation/useCharacterStage'
 import GifExportPanel from './GifExportPanel.vue'
+import MotionGrid from './MotionGrid.vue'
 import StagePreview from './StagePreview.vue'
 
 const props = defineProps<{ characterId: string; version?: string }>()
 const canvas = useTemplateRef<HTMLCanvasElement>('canvas')
-const { player, actions, selected, select, status, errorMessage, notice, gender, isJob, resolvedVersion, retry } =
-  useCharacterStage(canvas, props)
+const {
+  player,
+  actions,
+  moreActions,
+  selected,
+  select,
+  status,
+  errorMessage,
+  notice,
+  gender,
+  isJob,
+  resolvedVersion,
+  retry,
+} = useCharacterStage(canvas, props)
 const isExportingGif = shallowRef(false)
-const motionIcons = {
-  wait: 'i-lucide-person-standing',
-  stbwait: 'i-lucide-wind',
-  attack: 'i-lucide-swords',
-  dead: 'i-lucide-skull',
-  change: 'i-lucide-refresh-cw',
-  special: 'i-lucide-sparkles',
-  ability: 'i-lucide-wand-sparkles',
-  down: 'i-lucide-bed',
-  win: 'i-lucide-trophy',
-  setup: 'i-lucide-log-in',
-  summon: 'i-lucide-orbit',
-  damage: 'i-lucide-shield',
-}
 </script>
 
 <template>
@@ -55,25 +54,21 @@ const motionIcons = {
             </label>
           </div>
         </div>
-        <div class="motions grid grid-cols-3 gap-2.5" :class="{ compact: actions.length > 7 }">
-          <button
-            v-for="item in actions"
-            :key="item.key"
-            type="button"
-            class="motion"
-            :class="{ effect: player?.kind !== 'enemies' && (item.type === 'effect' || item.key === 'mortal_A') }"
-            :aria-pressed="selected?.key === item.key"
-            :disabled="!player || isExportingGif"
-            @click="select(item)"
-          >
-            <span
-              class="h-5 w-5"
-              :class="item.type === 'effect' ? 'i-lucide-sparkles' : motionIcons[item.icon]"
-              aria-hidden="true"
-            />
-            {{ item.label }}
-          </button>
-        </div>
+        <MotionGrid
+          :actions="actions"
+          :selected="selected"
+          :enemy="player?.kind === 'enemies'"
+          :disabled="!player || isExportingGif"
+          @select="select"
+        />
+        <details v-if="moreActions.length" class="more">
+          <summary>
+            更多动作
+            <span class="text-sm text-muted tabular-nums">{{ moreActions.length }}</span>
+            <span class="i-lucide-chevron-down ml-auto" aria-hidden="true" />
+          </summary>
+          <MotionGrid extra :actions="moreActions" :selected="selected" :disabled="isExportingGif" @select="select" />
+        </details>
       </section>
 
       <p v-if="!version && resolvedVersion" class="mt-3 text-xs text-muted">当前资源版本 {{ resolvedVersion }}</p>
@@ -139,65 +134,33 @@ const motionIcons = {
   opacity: 0.55;
 }
 
-/* 按动作数量收紧布局，为异步加载的特效预留位置。 */
-.motions {
-  min-height: 200px;
-  align-content: start;
+.more {
+  margin-top: 8px;
 }
 
-.motion {
+.more summary {
   display: flex;
   align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  gap: 6px;
-  min-height: 68px;
-  background: var(--surface-soft);
-  border-radius: 10px;
+  gap: 8px;
+  min-height: 44px;
   font-size: 14px;
   font-weight: 500;
-}
-
-.motions.compact {
-  min-height: 206px;
-}
-
-.compact .motion {
-  flex-direction: row;
-  min-height: 44px;
-  gap: 4px;
-  font-size: 13px;
-}
-
-.compact .motion span {
-  width: 17px;
-  height: 17px;
-}
-
-.motion.effect {
-  grid-column: 1 / -1;
-  flex-direction: row;
-  min-height: 44px;
-}
-
-.motion[aria-pressed='false']:hover:enabled {
-  background: var(--line);
-}
-
-.motion[aria-pressed='true'] {
   color: var(--accent-strong);
-  background: var(--selection);
-  box-shadow: inset 0 0 0 1.5px var(--focus);
+  cursor: pointer;
+}
+
+.more summary::-webkit-details-marker {
+  display: none;
+}
+
+.more[open] .i-lucide-chevron-down {
+  transform: rotate(180deg);
 }
 
 @media (max-width: 960px) {
   .studio {
     grid-template-columns: minmax(0, 1fr) 320px;
     gap: 16px;
-  }
-
-  .compact .motion {
-    font-size: 12px;
   }
 
   .controls {

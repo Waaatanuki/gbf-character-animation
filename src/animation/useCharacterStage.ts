@@ -17,6 +17,8 @@ export function useCharacterStage(
   const effects = shallowRef<Action[]>([])
   const selected = shallowRef<Action>()
   const actions = computed(() => [...(player.value?.availableMotions ?? []), ...effects.value])
+  // 独立特效缺失时，本体奥义会提升到常用区，只保留一个入口。
+  const moreActions = computed(() => player.value?.moreMotions.filter(item => !effects.value.includes(item)) ?? [])
   const status = computed(() => (errorMessage.value ? 'error' : player.value ? 'ready' : 'loading'))
 
   watch(
@@ -75,5 +77,18 @@ export function useCharacterStage(
     reloadKey.value++
   }
 
-  return { player, actions, selected, select, status, errorMessage, notice, gender, isJob, resolvedVersion, retry }
+  return {
+    player,
+    actions,
+    moreActions,
+    selected,
+    select,
+    status,
+    errorMessage,
+    notice,
+    gender,
+    isJob,
+    resolvedVersion,
+    retry,
+  }
 }

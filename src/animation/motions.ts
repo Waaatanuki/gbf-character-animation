@@ -28,39 +28,119 @@ const enemy = [
   ['form_change', '形态切换', 'change'],
 ] as const
 
-type Icon = (typeof character | typeof enemy)[number][2] | 'special'
-export type Motion = { type: 'motion'; key: string; label: string; icon: Icon; sequence: string[] }
+const fragments = {
+  attack: ['单次攻击', 'attack'],
+  double: ['二连击', 'attack'],
+  triple: ['三连击', 'attack'],
+  short_attack: ['短攻击', 'attack'],
+  dead: ['死亡', 'dead'],
+  chara_in: ['换入', 'setup'],
+  chara_out: ['换出', 'exit'],
+  charge: ['蓄力', 'charge'],
+  change: ['形态切换', 'change'],
+  vs_motion: ['VS 动作', 'attack'],
+  ab_motion: ['技能动作', 'ability'],
+  win: ['胜利', 'win'],
+  wait: ['待机', 'wait'],
+  setin: ['登场', 'setup'],
+} as const
+
+type Icon =
+  | (typeof character | typeof enemy)[number][2]
+  | (typeof fragments)[keyof typeof fragments][1]
+  | 'special'
+  | 'play'
+export type Motion = {
+  type: 'motion'
+  key: string
+  label: string
+  icon: Icon
+  sequence: string[]
+  variants?: Motion[]
+}
+
+function describe(key: string, isEnemy: boolean): [string, Icon] {
+  const special = key.match(/^mortal_([A-Z])(?:_(\d+|skip))?$/)
+  if (special) {
+    const [, letter, part] = special
+    const suffix = part === 'skip' ? ' 跳过' : part ? `-${part}` : ''
+    return [`${isEnemy ? '特殊技' : '奥义'} ${letter}${suffix}`, 'special']
+  }
+  const numbered = key.match(/^(.+)_(\d+)$/)
+  const base = numbered?.[1] ?? key
+  if (!Object.hasOwn(fragments, base)) return [key, 'play']
+  const [label, icon] = fragments[base as keyof typeof fragments]
+  return [label + (numbered?.[2] ?? (base === 'ab_motion' ? '1' : '')), icon]
+}
+
+function fragment(key: string, isEnemy: boolean): Motion {
+  const [label, icon] = describe(key, isEnemy)
+  return { type: 'motion', key, label, icon, sequence: [key] }
+}
+
+// 仅合并明确的奥义分段。未带序号的本体是独立动作，不能再拼到分段前面。
+function groupSpecial(base: string, parts: Motion[], isEnemy: boolean, hasBase: boolean): Motion {
+  const motion = fragment(base, isEnemy)
+  const sequence = parts.map(part => part.key)
+  if (!hasBase) return { ...motion, sequence, variants: parts }
+  const combo = { ...motion, key: sequence.join('+'), label: motion.label + ' 连播', sequence }
+  return { ...motion, variants: [combo, ...parts] }
+}
 
 export function resolveMotions(kind: ResourceKind, root: MovieClip, scriptId: string) {
-  const labels = root.timeline?.getLabels?.().map(item => item.label) ?? []
-  const hasMotion = (key: string) => (!labels.length || labels.includes(key)) && !!root[`${scriptId}_${key}`]
-
+  const isEnemy = kind === 'enemies'
+  const prefix = `${scriptId}_`
+  const labels = root.timeline?.getLabels?.().map(item => item.label)
+  // 旧脚本可能没有标签列表，此时从本体的同名前缀子片段中查找。
+  const keys = labels?.length
+    ? labels
+    : Object.keys(root)
+        .filter(key => key.startsWith(prefix))
+        .map(key => key.slice(prefix.length))
+  const playable = new Set(
+    keys.filter(key => {
+      const clip = root[prefix + key] as MovieClip | undefined
+      return key && key !== 'hide' && typeof clip?.gotoAndPlay === 'function'
+    }),
+  )
+  const hasMotion = (key: string) => playable.has(key)
   const motions: Motion[] = []
-  function add(key: string, label: string, icon: Icon) {
-    // 角色普攻依次播放已有的连击段，敌人按脚本中的单个攻击动作播放。
+  const moreMotions: Motion[] = []
+  const remaining = new Set(playable)
+  for (const [key, label, icon] of isEnemy ? enemy : character) {
     const sequence = (key === 'combo' ? ['attack', 'double', 'triple'] : [key]).filter(hasMotion)
-    if (sequence.length) motions.push({ type: 'motion', key, label, icon, sequence })
+    if (!sequence.length) continue
+    for (const part of sequence) remaining.delete(part)
+    const variants = sequence.length > 1 ? sequence.map(part => fragment(part, isEnemy)) : undefined
+    motions.push({ type: 'motion', key, label, icon, sequence, variants })
   }
-  for (const [key, label, icon] of kind === 'enemies' ? enemy : character) add(key, label, icon)
 
-  if (kind === 'enemies') {
-    for (const key of labels) {
-      const special = key.match(/^mortal_([A-Z])$/)
-      if (special) add(key, `特殊技 ${special[1]}`, 'special')
+  // 先收集分段，脚本标签的顺序不一定是播放顺序。
+  const groups = new Map<string, Motion>()
+  for (const key of playable) {
+    const base = key.match(/^(mortal_[A-Z])_1$/)?.[1]
+    if (!base || !remaining.has(base + '_2')) continue
+    const parts: Motion[] = []
+    for (let i = 1; remaining.has(`${base}_${i}`); i++) {
+      const part = `${base}_${i}`
+      parts.push(fragment(part, isEnemy))
+      remaining.delete(part)
     }
-  } else if (kind !== 'job') {
-    add('dead', '死亡', 'dead')
-    for (const key of labels) {
-      const skill = key.match(/^ab_motion(?:_(\d+))?$/)
-      const win = key.match(/^win_(\d+)$/)
-      if (skill) add(key, `技能动作${skill[1] ?? 1}`, 'ability')
-      if (win) add(key, `胜利${win[1]}`, 'win')
-    }
+    groups.set(base, groupSpecial(base, parts, isEnemy, hasMotion(base)))
+    remaining.add(base)
   }
-  if (!motions.length) throw new Error(`脚本 ${scriptId} 没有可播放的本体动作`)
-  const fallbackSpecial: Motion | undefined =
-    kind !== 'enemies' && hasMotion('mortal_A')
-      ? { type: 'motion', key: 'mortal_A', label: '奥义动作', icon: 'special', sequence: ['mortal_A'] }
-      : undefined
-  return { motions, fallbackSpecial, hasMotion }
+  for (const key of remaining) {
+    const motion = groups.get(key) ?? fragment(key, isEnemy)
+    const primary = isEnemy ? /^mortal_[A-Z]$/.test(key) : kind !== 'job' && key === 'dead'
+    const group = primary ? motions : moreMotions
+    group.push(motion)
+  }
+  moreMotions.sort((a, b) => Number(a.icon === 'special') - Number(b.icon === 'special'))
+  if (!motions.length) {
+    const first = moreMotions.shift()
+    if (!first) throw new Error(`脚本 ${scriptId} 没有可播放的本体动作`)
+    motions.push(first)
+  }
+  const fallbackSpecial = !isEnemy ? moreMotions.find(item => item.key === 'mortal_A') : undefined
+  return { motions, moreMotions, fallbackSpecial, hasMotion }
 }
