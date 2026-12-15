@@ -5,6 +5,7 @@ import { defineConfig, type UserConfig } from 'vite-plus'
 import resourceMeta from './public/data.meta.json'
 
 export default defineConfig<UserConfig>({
+  server: { cors: false },
   define: { __RESOURCE_META__: JSON.stringify(resourceMeta) },
   plugins: [cloudflare({ viteEnvironment: { name: 'worker' } }), vue(), UnoCSS({ inspector: false })],
   lint: {

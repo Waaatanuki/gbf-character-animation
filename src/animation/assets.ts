@@ -1,5 +1,6 @@
 import type { AssetGroups, Manifest } from '../../types/manifest'
 import type { ResourceKind } from './motions'
+import { RateLimitError, requestResource } from './request'
 import { hasAssetScript, loadAssetScript, loadImage, type AnimationRuntime } from './runtime'
 
 export type JobGender = 0 | 1
@@ -16,7 +17,7 @@ function variantOf(scriptId: string) {
 
 async function fetchManifest(): Promise<Manifest> {
   const url = `/data.json?v=${__RESOURCE_META__.hash}`
-  const response = await fetch(url, { signal: AbortSignal.timeout(15000) })
+  const response = await requestResource(url, AbortSignal.timeout(15000))
   if (!response.ok) throw new Error('资源索引加载失败')
   return response.json()
 }
@@ -40,33 +41,25 @@ export async function loadEntry(id: string, signal: AbortSignal, gender: JobGend
   return { id, kind, entry: data[kind][id] }
 }
 
-async function loadVersion(signal: AbortSignal) {
+async function loadVersion(signal: AbortSignal, notify: (message: string) => void) {
   try {
-    const response = await fetch('/version', {
-      signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
-    })
+    const response = await requestResource('/version', AbortSignal.any([signal, AbortSignal.timeout(8000)]))
     if (response.ok) {
       const { version } = (await response.json()) as { version?: string }
       if (version && /^\d+$/.test(version)) return version
     }
-  } catch {
+  } catch (error) {
     signal.throwIfAborted()
+    if (error instanceof RateLimitError) notify('版本查询过于频繁，已使用备用版本。')
   }
   return __RESOURCE_META__.version || defaultVersion
 }
 
 async function probeScript(url: string, signal: AbortSignal) {
-  let response: Response
-  try {
-    response = await fetch(url, { method: 'HEAD', signal })
-    if (response.status === 405 || response.status === 501) {
-      response = await fetch(url, { signal })
-      await response.body?.cancel()
-    }
-  } catch {
-    if (signal.reason?.name === 'TimeoutError') throw new Error('资源代理请求超时，请检查网络或稍后重试')
-    signal.throwIfAborted()
-    throw new Error(`无法连接资源代理 ${location.origin}，请检查网络、代理部署和跨域配置`)
+  let response = await requestResource(url, signal, 'HEAD')
+  if (response.status === 405 || response.status === 501) {
+    response = await requestResource(url, signal)
+    await response.body?.cancel()
   }
   if (response.headers.get('content-type')?.includes('text/html') && !response.headers.has('x-proxy-upstream'))
     throw new Error(`资源代理返回了网页（HTTP ${response.status}），请检查代理地址和路由配置`)
@@ -95,7 +88,7 @@ async function selectScript(groups: AssetGroups, version: string, signal: AbortS
       if (await probeScript(scriptUrl(id, version), probe)) return id
     } catch (error) {
       signal.throwIfAborted()
-      if (deadline.aborted || !(error instanceof Error)) throw error
+      if (error instanceof RateLimitError || deadline.aborted || !(error instanceof Error)) throw error
       failure = error
     }
   }
@@ -106,11 +99,12 @@ export async function loadCharacter(
   runtime: AnimationRuntime,
   resource: Awaited<ReturnType<typeof loadEntry>>,
   signal: AbortSignal,
-  versionOverride?: string,
+  versionOverride: string | undefined,
+  notify: (message: string) => void,
 ) {
   const { id, entry, kind, shared } = resource
   if (versionOverride && !/^\d+$/.test(versionOverride)) throw new Error('版本号只能包含数字')
-  const version = versionOverride || (await loadVersion(signal))
+  const version = versionOverride || (await loadVersion(signal, notify))
   signal.throwIfAborted()
   runtime.Game.version = Number(version) || version
 
@@ -123,16 +117,7 @@ export async function loadCharacter(
     const [images, ctor] = await Promise.all([
       Promise.all(imageIds.map(key => loadImage(`/img/cjs/${key}.png`, signal))),
       loadAssetScript(runtime, scriptId, url),
-    ]).catch(async error => {
-      signal.throwIfAborted()
-      // 单候选正常加载仅需 GET，失败时再区分代理故障和资源缺失。
-      if (
-        Object.keys(groups).length === 1 &&
-        !(await probeScript(url, AbortSignal.any([signal, AbortSignal.timeout(5000)])))
-      )
-        throw new Error(`未找到 ID ${id} 在版本 ${version} 下的动作脚本 ${scriptId}`)
-      throw error
-    })
+    ])
     signal.throwIfAborted()
     imageIds.forEach((key, i) => {
       runtime.images[key] = images[i]
@@ -157,7 +142,11 @@ export async function loadCharacter(
   async function* loadEffects() {
     const enemy = kind === 'enemies'
     const groups = enemy ? Object.entries(entry.special).map(([key, images]) => ({ [key]: images })) : [entry.special]
-    const pending = groups.map(group => loadGroup(group, variant).catch(() => undefined))
+    const pending = groups.map(group =>
+      loadGroup(group, variant).catch(error => {
+        if (!signal.aborted && error instanceof RateLimitError) notify(`部分特效未加载。${error.message}`)
+      }),
+    )
     for (const request of pending) {
       const special = await request
       if (signal.aborted) return

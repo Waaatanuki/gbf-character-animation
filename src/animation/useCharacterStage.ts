@@ -13,6 +13,7 @@ export function useCharacterStage(
   const player = shallowRef<Player>()
   const resolvedVersion = shallowRef('')
   const errorMessage = shallowRef('')
+  const notice = shallowRef('')
   const effects = shallowRef<Action[]>([])
   const selected = shallowRef<Action>()
   const actions = computed(() => [...(player.value?.availableMotions ?? []), ...effects.value])
@@ -31,6 +32,7 @@ export function useCharacterStage(
       })
 
       errorMessage.value = ''
+      notice.value = ''
       resolvedVersion.value = ''
       selected.value = undefined
       effects.value = []
@@ -38,7 +40,9 @@ export function useCharacterStage(
         const [runtime, resource] = await Promise.all([loadRuntime(), loadEntry(id.trim(), signal, currentGender)])
         signal.throwIfAborted()
         isJob.value = resource.kind === 'job'
-        const assets = await loadCharacter(runtime, resource, signal, version)
+        const assets = await loadCharacter(runtime, resource, signal, version, message => {
+          if (!signal.aborted) notice.value = message
+        })
         signal.throwIfAborted()
         const currentPlayer = createPlayer(element, runtime, assets)
         resolvedVersion.value = assets.version
@@ -71,5 +75,5 @@ export function useCharacterStage(
     reloadKey.value++
   }
 
-  return { player, actions, selected, select, status, errorMessage, gender, isJob, resolvedVersion, retry }
+  return { player, actions, selected, select, status, errorMessage, notice, gender, isJob, resolvedVersion, retry }
 }

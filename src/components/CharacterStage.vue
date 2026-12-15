@@ -6,7 +6,7 @@ import StagePreview from './StagePreview.vue'
 
 const props = defineProps<{ characterId: string; version?: string }>()
 const canvas = useTemplateRef<HTMLCanvasElement>('canvas')
-const { player, actions, selected, select, status, errorMessage, gender, isJob, resolvedVersion, retry } =
+const { player, actions, selected, select, status, errorMessage, notice, gender, isJob, resolvedVersion, retry } =
   useCharacterStage(canvas, props)
 const isExportingGif = shallowRef(false)
 const motionIcons = {
@@ -77,6 +77,7 @@ const motionIcons = {
       </section>
 
       <p v-if="!version && resolvedVersion" class="mt-3 text-xs text-muted">当前资源版本 {{ resolvedVersion }}</p>
+      <p v-if="notice && status === 'ready'" role="status" class="mt-3 text-sm text-muted">{{ notice }}</p>
       <GifExportPanel
         v-if="selected"
         :character-id="isJob ? characterId + (gender === 0 ? '_male' : '_female') : characterId"

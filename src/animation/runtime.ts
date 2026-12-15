@@ -1,3 +1,5 @@
+import { requestResource } from './request'
+
 export interface MovieClip {
   scaleX: number
   scaleY: number
@@ -99,6 +101,19 @@ const scriptCache = new Map<string, { src: string; request: Promise<ClipConstruc
 let runtimeReady: Promise<void> | undefined
 const timeoutMs = 15000
 
+// 标签的 error 事件没有 HTTP 状态，先检查实际响应，再用临时地址加载，避免失败后重复请求。
+async function fetchAsset(src: string, kind: '脚本' | '贴图', signal?: AbortSignal) {
+  const timeout = AbortSignal.timeout(timeoutMs)
+  const response = await requestResource(src, signal ? AbortSignal.any([signal, timeout]) : timeout)
+  if (response.status === 404 || response.status === 410)
+    throw new Error(`未找到${kind} ${src}，请检查角色 ID 和版本号`)
+  if (!response.ok) throw new Error(`${kind}加载失败（HTTP ${response.status}），请稍后重试`)
+  const blob = await response.blob()
+  if (kind === '脚本' && !/^(text|application)\/(javascript|ecmascript)\b/i.test(blob.type))
+    throw new Error('脚本格式异常，请检查资源代理配置')
+  return URL.createObjectURL(blob)
+}
+
 function loadScript(src: string) {
   return new Promise<void>((resolve, reject) => {
     const script = document.createElement('script')
@@ -110,7 +125,6 @@ function loadScript(src: string) {
       if (reason) reject(new Error(`脚本加载${reason}: ${src}`))
       else resolve()
     }
-    script.crossOrigin = 'anonymous'
     script.src = src
     script.async = false
     script.onload = () => finish()
@@ -130,8 +144,13 @@ export function loadAssetScript(runtime: AnimationRuntime, id: string, src: stri
 
   const request = (async () => {
     if (previous) await previous.request.catch(() => undefined)
+    const url = await fetchAsset(src, '脚本')
     delete runtime.lib[id]
-    await loadScript(src)
+    try {
+      await loadScript(url)
+    } finally {
+      URL.revokeObjectURL(url)
+    }
     const ctor = runtime.lib[id]
     if (typeof ctor !== 'function') throw new Error(`脚本未注册资源 ${id}，请检查版本号`)
     return ctor
@@ -174,34 +193,25 @@ function rememberImage(src: string, image: HTMLImageElement) {
   cachedPixels += pixels
 }
 
-export function loadImage(src: string, signal: AbortSignal) {
+export async function loadImage(src: string, signal: AbortSignal) {
   signal.throwIfAborted()
   const cached = imageCache.get(src)
   if (cached) {
     imageCache.delete(src)
     imageCache.set(src, cached)
-    return Promise.resolve(cached)
+    return cached
   }
-  return new Promise<HTMLImageElement>((resolve, reject) => {
-    const image = new Image()
-    image.crossOrigin = 'anonymous'
-    const timer = window.setTimeout(() => finish(new Error(`图片加载超时: ${src}`)), timeoutMs)
-    const abort = () => finish(signal.reason)
-    function finish(error?: Error) {
-      window.clearTimeout(timer)
-      signal.removeEventListener('abort', abort)
-      image.onload = image.onerror = null
-      if (error) {
-        image.removeAttribute('src')
-        reject(error)
-      } else {
-        rememberImage(src, image)
-        resolve(image)
-      }
-    }
-    signal.addEventListener('abort', abort, { once: true })
-    image.onload = () => finish()
-    image.onerror = () => finish(new Error(`图片加载失败: ${src}`))
-    image.src = src
-  })
+  const url = await fetchAsset(src, '贴图', signal)
+  const image = new Image()
+  try {
+    image.src = url
+    await image.decode()
+  } catch {
+    throw new Error(`贴图解码失败: ${src}`)
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+  signal.throwIfAborted()
+  rememberImage(src, image)
+  return image
 }
