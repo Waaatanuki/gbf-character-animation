@@ -19,7 +19,6 @@ dist-ssr
 .env
 .env.*
 !.env.example
-/resource/downloads/
 
 # Editor directories and files
 .vscode/*

@@ -31,7 +31,7 @@ pnpm dev
 - `src/animation/` 管理资源解析、CreateJS 加载、播放和舞台销毁。
 - `src/gif/` 负责画质配置、帧采集、裁剪和编码。点击导出后才加载编码器。
 - `server/index.ts` 处理版本、脚本和贴图请求。开发、预览和生产环境共用该入口。
-- `script/` 包含索引更新和资源下载脚本。索引更新与 Worker 复用 `server/upstream.ts`。
+- `script/fetchResource.ts` 负责更新索引，与 Worker 复用 `server/upstream.ts`。`script/resource/` 负责精简和校验索引。
 - `vite.config.ts` 集中配置开发服务器、Vue、UnoCSS、代码检查与格式化。Vite+、Vite 和 Vitest 的匹配版本在 `pnpm-workspace.yaml` 中维护。
 
 ## 运行时资源
@@ -39,7 +39,6 @@ pnpm dev
 静态页面和资源代理由同一个 Cloudflare Worker 提供。浏览器使用根路径请求资源，无需指定代理域名或部署子路径。
 
 - 运行时索引使用 `public/data.json`。
-- [主角皮肤 310901 的资源清单](resource/310901.json) 保存了 GBFAL 的 14 个职业字段、关联编号和两个性别的本体动作名称，供查阅。清单不含游戏图片或脚本，也不参与运行时加载。
 - CreateJS 运行时位于 `public/js/runtime/createjs.js`。
 - `/js/cjs/*` 和 `/img/cjs/*` 由 Worker 从 GBF CDN 按需加载。静态文件由 Workers Static Assets 提供。
 
@@ -66,31 +65,6 @@ pnpm dev
 选择动作和画质后点击导出。录制时显示已采集的帧数，编码时显示完成百分比。两个阶段都可以取消，切换资源也会终止当前导出。
 
 编码在浏览器的 Web Worker 中完成。帧数据逐帧压缩暂存，按所有帧的可见区域统一裁剪，并使用抽样生成的全局调色板。压缩帧总量上限为 128 MiB，最多允许 16 帧等待压缩。超限时请降低画质重试。录制期间请保持页面可见，连续 8 秒没有收到动画帧会停止导出。
-
-## 按 JSON 清单下载资源
-
-`pnpm download:resource` 接受一个本地 JSON 文件的相对或绝对路径。请使用可信清单，下载有权保存的资源。脚本只读取顶层 `urls` 对象或数组内的 HTTP 和 HTTPS 网址，忽略 `source.url` 等元数据。
-
-例如，启动 `pnpm dev` 后，可用下面的 `resource/example.json` 下载本地项目图标和索引。
-
-```json
-{
-  "urls": {
-    "images": ["http://localhost:5173/favicon.svg"],
-    "data": { "index": "http://localhost:5173/data.json" }
-  }
-}
-```
-
-```bash
-pnpm download:resource resource/example.json --dry-run
-pnpm download:resource resource/example.json
-pnpm download:resource "/absolute/path/example.json" --dir resource/downloads/custom
-```
-
-- `--dry-run` 只列出资源数量和目标路径，不发起网络请求，也不写入文件。
-- 默认目录为 `resource/downloads/<清单文件名去掉扩展名>/`，可用 `--dir` 替换。目录内按主机和网址路径分层保存，查询参数以短哈希区分。
-- 脚本去重后最多同时下载 4 个文件，跳过已有文件。单个文件超时（60 秒）、内容为空或下载失败时，脚本会清理临时文件并继续处理其余资源。结束时汇总结果，有失败则返回非零退出码。再次执行同一命令可补下载缺失文件。
 
 ## 资源索引同步
 

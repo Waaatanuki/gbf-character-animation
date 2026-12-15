@@ -12,7 +12,7 @@ export default defineConfig<UserConfig>({
     options: { typeAware: true, typeCheck: true },
   },
   fmt: {
-    ignorePatterns: ['public/**', 'resource/**', '.cloudflare/**', 'DESIGN.md'],
+    ignorePatterns: ['public/**', '.cloudflare/**', 'DESIGN.md'],
     singleQuote: true,
     semi: false,
     arrowParens: 'avoid',
